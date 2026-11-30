@@ -27,9 +27,10 @@ use function CampusMarketplace\Model\sendMessage;
 use function CampusMarketplace\Model\updateMeetingLocations;
 use function CampusMarketplace\Model\updatePost;
 use function CampusMarketplace\Model\updateProfile;
+use function CampusMarketplace\Persistence\openSeededDatabase;
 
-// Integration tests point this at a temporary copy so they never change real data.
-define('DATA_FILE', getenv('MARKETPLACE_DATA_FILE') ?: __DIR__ . '/data/store.json');
+// The SQLite database file. Integration tests point this at a temporary file so they never change real data.
+define('DATABASE_FILE', getenv('MARKETPLACE_DATABASE') ?: __DIR__ . '/data/marketplace.sqlite');
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -72,18 +73,18 @@ function routeAuth(string $method, string $action): never
 {
     if ($method === 'GET') {
         $userId = (string) ($_SESSION['user_id'] ?? '');
-        respond(200, ['data' => $userId === '' ? null : findAccount(DATA_FILE, $userId)]);
+        respond(200, ['data' => $userId === '' ? null : findAccount(DATABASE_FILE, $userId)]);
     }
     if ($method !== 'POST') {
         respond(405, ['error' => 'Method not allowed.']);
     }
     if ($action === 'register') {
-        $account = registerUser(DATA_FILE, requestBody());
+        $account = registerUser(DATABASE_FILE, requestBody());
         startSession($account);
         respond(201, ['data' => $account]);
     }
     if ($action === 'login') {
-        $account = authenticateUser(DATA_FILE, requestBody());
+        $account = authenticateUser(DATABASE_FILE, requestBody());
         startSession($account);
         respond(200, ['data' => $account]);
     }
@@ -98,10 +99,10 @@ function routeAuth(string $method, string $action): never
 function routeProfile(string $method, string $userId): never
 {
     if ($method === 'GET') {
-        respond(200, ['data' => getPublicProfile(DATA_FILE, $userId)]);
+        respond(200, ['data' => getPublicProfile(DATABASE_FILE, $userId)]);
     }
     if ($method === 'PUT') {
-        respond(200, ['data' => updateProfile(DATA_FILE, signedInUserId(), requestBody())]);
+        respond(200, ['data' => updateProfile(DATABASE_FILE, signedInUserId(), requestBody())]);
     }
     respond(405, ['error' => 'Method not allowed.']);
 }
@@ -110,19 +111,19 @@ function routeConversations(string $method, string $conversationId, string $acti
 {
     $userId = signedInUserId();
     if ($method === 'GET' && $conversationId === '') {
-        respond(200, ['data' => listConversations(DATA_FILE, $userId)]);
+        respond(200, ['data' => listConversations(DATABASE_FILE, $userId)]);
     }
     if ($method === 'GET') {
-        respond(200, ['data' => getConversation(DATA_FILE, $userId, $conversationId)]);
+        respond(200, ['data' => getConversation(DATABASE_FILE, $userId, $conversationId)]);
     }
     if ($method === 'POST' && $conversationId === '') {
-        respond(201, ['data' => respondToPost(DATA_FILE, $userId, requestBody())]);
+        respond(201, ['data' => respondToPost(DATABASE_FILE, $userId, requestBody())]);
     }
     if ($method === 'POST' && $action === 'message') {
-        respond(201, ['data' => sendMessage(DATA_FILE, $userId, $conversationId, requestBody())]);
+        respond(201, ['data' => sendMessage(DATABASE_FILE, $userId, $conversationId, requestBody())]);
     }
     if ($method === 'PUT' && $conversationId !== '') {
-        respond(200, ['data' => updateMeetingLocations(DATA_FILE, $userId, $conversationId, requestBody())]);
+        respond(200, ['data' => updateMeetingLocations(DATABASE_FILE, $userId, $conversationId, requestBody())]);
     }
     respond(405, ['error' => 'Method not allowed.']);
 }
@@ -130,7 +131,7 @@ function routeConversations(string $method, string $conversationId, string $acti
 function routePosts(string $method, string $resource, string $postId, string $action): never
 {
     if ($method === 'GET') {
-        respond(200, ['data' => listPosts(DATA_FILE, $resource)]);
+        respond(200, ['data' => listPosts(DATABASE_FILE, $resource)]);
     }
     if (!in_array($method, ['POST', 'PUT', 'DELETE'], true)) {
         respond(405, ['error' => 'Method not allowed.']);
@@ -138,21 +139,21 @@ function routePosts(string $method, string $resource, string $postId, string $ac
 
     $userId = signedInUserId();
     if ($method === 'POST' && $postId !== '' && $resource === 'listings' && $action === 'sell') {
-        respond(200, ['data' => sellListing(DATA_FILE, $userId, $postId)]);
+        respond(200, ['data' => sellListing(DATABASE_FILE, $userId, $postId)]);
     }
     if ($method === 'POST' && $postId !== '' && $resource === 'help' && $action === 'close') {
-        respond(200, ['data' => closeHelpPost(DATA_FILE, $userId, $postId)]);
+        respond(200, ['data' => closeHelpPost(DATABASE_FILE, $userId, $postId)]);
     }
     if ($method === 'POST') {
-        respond(201, ['data' => createPost(DATA_FILE, $resource, $userId, requestBody())]);
+        respond(201, ['data' => createPost(DATABASE_FILE, $resource, $userId, requestBody())]);
     }
     if ($postId === '') {
         respond(400, ['error' => 'A post ID is required.']);
     }
     if ($method === 'PUT') {
-        respond(200, ['data' => updatePost(DATA_FILE, $resource, $userId, $postId, requestBody())]);
+        respond(200, ['data' => updatePost(DATABASE_FILE, $resource, $userId, $postId, requestBody())]);
     }
-    respond(200, ['data' => removePost(DATA_FILE, $resource, $userId, $postId)]);
+    respond(200, ['data' => removePost(DATABASE_FILE, $resource, $userId, $postId)]);
 }
 
 function routeRequest(string $method, string $resource, string $recordId, string $action): never
@@ -176,6 +177,8 @@ session_set_cookie_params(['path' => '/', 'httponly' => true, 'samesite' => 'Str
 session_start();
 
 try {
+    // Creates the tables and sample data the first time the app runs.
+    openSeededDatabase(DATABASE_FILE);
     routeRequest(
         $_SERVER['REQUEST_METHOD'] ?? 'GET',
         (string) ($_GET['resource'] ?? ''),

@@ -1,0 +1,5 @@
+# Local SQLite database. The app creates it from data/schema.sql and data/seed.sql on first run.
+data/*.sqlite
+data/*.sqlite-journal
+node_modules/
+.DS_Store

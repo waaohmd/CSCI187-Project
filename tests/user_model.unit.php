@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Author: Abhinav Raghavendra
 
 require_once __DIR__ . '/../src/UserModel.php';
-require_once __DIR__ . '/php_test_helpers.php';
+require_once __DIR__ . '/database_test_helpers.php';
 
 use CampusMarketplace\Domain\AuthenticationError;
 use CampusMarketplace\Domain\ConflictError;
@@ -15,17 +15,15 @@ use function CampusMarketplace\Model\findAccount;
 use function CampusMarketplace\Model\getPublicProfile;
 use function CampusMarketplace\Model\registerUser;
 use function CampusMarketplace\Model\updateProfile;
-use function CampusMarketplace\Persistence\readStore;
-use function CampusMarketplace\Persistence\writeStore;
+use function CampusMarketplace\Persistence\fetchOne;
+use function CampusMarketplace\Persistence\openDatabase;
 
 $registration = ['name' => 'Hue Nguyen', 'email' => 'hue@scu.edu', 'password' => 'correct-password'];
 $sampleUser = ['id' => 'usr_sample', 'name' => 'Sample', 'email' => 'sample@scu.edu', 'password_hash' => ''];
 
-$dataFile = tempnam(sys_get_temp_dir(), 'user_model_test');
-check($dataFile !== false, 'A temporary data file should be created');
+$dataFile = createTestDatabase(['users' => [$sampleUser]]);
 
 try {
-    writeStore($dataFile, ['users' => [$sampleUser]]);
 
     $account = registerUser($dataFile, $registration);
     check(str_starts_with($account['id'], 'usr_'), 'A user ID should use the user prefix');
@@ -33,7 +31,7 @@ try {
     checkSame(true, $account['verified'], 'An SCU account should be verified');
     check(!array_key_exists('password_hash', $account), 'An account should not expose its password hash');
 
-    $storedUser = readStore($dataFile)['users'][0];
+    $storedUser = fetchOne(openDatabase($dataFile), 'SELECT * FROM users WHERE id = ?', [$account['id']]);
     check($storedUser['password_hash'] !== $registration['password'], 'A password should not be stored as plain text');
     check(password_verify($registration['password'], $storedUser['password_hash']), 'A password should be hashed');
 
@@ -47,7 +45,7 @@ try {
         ValidationError::class,
         'A non-SCU email should not register'
     );
-    checkSame(2, count(readStore($dataFile)['users']), 'Rejected registrations should not be saved');
+    checkSame(2, countRows($dataFile, 'users'), 'Rejected registrations should not be saved');
 
     $signedIn = authenticateUser($dataFile, ['email' => 'HUE@scu.edu', 'password' => 'correct-password']);
     checkSame($account['id'], $signedIn['id'], 'Correct credentials should sign in');

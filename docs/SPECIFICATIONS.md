@@ -1,6 +1,6 @@
 # Specifications — Campus Community Marketplace
 
-These specifications describe how the MVP behaves. Each section maps to the matching heading in `REQUIREMENTS.md`, and numbers in brackets name the requirements it covers.
+These specifications describe how the MVP behaves. Each section maps to the matching heading in [REQUIREMENTS.md](REQUIREMENTS.md), and numbers in brackets name the requirements it covers.
 
 ## Architecture
 
@@ -8,31 +8,32 @@ These specifications describe how the MVP behaves. Each section maps to the matc
 - **Controller:** `api.php` manages the session, routes HTTP requests to the models, and translates their errors into JSON responses. It contains no business rules.
 - **Models:** `src/PostModel.php` manages listings and help posts. `src/UserModel.php` manages accounts and profiles. `src/ConversationModel.php` manages responses, messages, and meeting locations.
 - **Domain:** `src/Domain.php` contains plain validation, permission, and lookup functions.
-- **Storage:** `src/Store.php` reads and writes `data/store.json` with file locking.
+- **Storage:** `src/Store.php` connects to the SQLite database `data/marketplace.sqlite` through PDO and runs prepared SQL statements. `data/schema.sql` defines the tables, and `data/seed.sql` holds the sample data loaded when the database is first created.
 
-See `docs/CRC_DIAGRAM.md` for the CRC cards and `docs/ER_DIAGRAM.md` for the data model.
+See the [CRC diagram](CRC_DIAGRAM.png) for the classes and the [ER diagram](ER_DIAGRAM.png) for the data model.
 
 ## Specifications for posting [1–5]
 
-1. When a signed-in user clicks **List an item**, the system opens a form with fields for item name, description, price, category (dropdown), condition (dropdown), pickup location, and up to four photos. When a signed-out user clicks it, the system opens **Sign in**.
+1. When a signed-in user clicks **List an item**, the system opens a form with fields for item name, description, price, category (dropdown), condition (dropdown), pickup location, and up to four photos. When the user picks `Other` as the category, the form shows a **Category name** text box. Every required field in the posting, help, account, and profile forms is marked with a red asterisk (*). When a signed-out user clicks **List an item**, the system opens **Sign in**.
 2. When the user submits the form with valid fields, the system creates a listing owned by the user with status `available` and adds it to the top of the Marketplace list. Otherwise the system shows an error message and creates nothing.
 3. The system accepts a listing only when all of these rules hold:
    - `name` is 1–80 characters.
    - `description` is 1–800 characters.
    - `price` is a number from 0 to 100,000.
    - `category` is one of `Furniture`, `Appliances`, `Electronics`, `Clothing`, `School supplies`, or `Other`.
+   - `category_detail` is 1–40 characters when `category` is `Other`, and is stored as empty otherwise. Listings show this name in place of `Other`, and search matches it.
    - `condition` is one of `Like new`, `Good`, `Fair`, or `Well loved`.
    - `location` is 1–100 characters.
-   - `photos` contains at most four PNG, JPEG, or WebP images. The form rejects any photo larger than 1 MB.
-4. When a signed-in user clicks **Post moving help**, the system opens a form with fields for title, type (dropdown), cash offer, pickup location, drop-off location, date, preferred time, and details.
+   - `photos` contains at most four PNG, JPEG, or WebP images. The form rejects any photo larger than 1 MB. A listing with no photos shows a "No photo provided" placeholder image.
+4. When a signed-in user clicks **Post moving help** on the Moving help page, the system opens a form with fields for title, type (dropdown), cash offer, pickup location, drop-off location, date, preferred time, and details.
 5. When the user submits the form with valid fields, the system creates a help post with status `open` and adds it to the top of the Moving help list. Otherwise the system shows an error message and creates nothing.
 6. The system accepts a help post only when all of these rules hold:
    - `title` is 1–100 characters.
    - `type` is one of `Delivery`, `Moving & lifting`, `Hauling`, or `Driving`.
    - `offer` is a number from 1 to 10,000.
    - `from_location` and `to_location` are each 1–120 characters.
-   - `date` uses the format `YYYY-MM-DD`. The form does not allow a new post's date to be in the past.
-   - `time` uses the format `HH:MM`.
+   - `date` uses the format `YYYY-MM-DD`. The form does not allow a date before today.
+   - `time` uses the format `HH:MM`. When the date is today, the form does not allow a time earlier than the current time (for example, at 1:30 PM it rejects 10:00 AM today). The form checks this again when the user submits.
    - `details` is 1–600 characters.
 7. The **My posts** page displays the user's listings and help posts, plus counts of listings, sold listings, and help posts.
 8. When the user clicks **Edit** on their post, the system opens the form filled with the post's current values. When the user clicks **Save changes**, the system validates and saves the post using the same rules as creating it.
@@ -44,15 +45,15 @@ See `docs/CRC_DIAGRAM.md` for the CRC cards and `docs/ER_DIAGRAM.md` for the dat
 ## Specifications for responding and buying [6–10]
 
 1. When the user clicks **Campus Marketplace**, the system opens the Marketplace page.
-2. The system displays **Post moving help** and **List an item** only on the Marketplace page.
+2. The system displays **List an item** on the Marketplace page and **Post moving help** on the Moving help page.
 3. The Marketplace page displays every listing's photo, name, price, category, condition, description, pickup location, seller, and seller verification, newest first. Signed-out visitors can browse.
-4. When the user types in **Search**, the system shows only listings whose name, description, pickup location, or category contains the text, ignoring case.
+4. When the user types in **Search**, the system shows only listings whose name, description, pickup location, category, or custom category name contains the text, ignoring case.
 5. When the user selects a **Category** or **Condition** filter, the system shows only listings that match every selected filter.
-6. When no listing matches, the system shows "No posts found".
+6. When no listing matches the search or filters, the system shows "No items match your search" and a **Clear filters** button that resets them. When there are no listings at all, it shows "No items for sale yet" and a **List an item** button.
 7. The system keeps sold listings visible with a **Sold** badge.
 8. When the user clicks **View details**, the system shows the listing's photos, description, price, category, condition, pickup location, and the seller's name, verification, residence, and bio.
 9. When a buyer clicks **Message seller**, the system asks for a message and an optional drop-off location, then starts a conversation with the seller.
-10. The Moving help page displays every open help post's title, type, route, details, date and time, poster, poster verification, and cash offer.
+10. The Moving help page displays every open help post's title, type, route, details, date and time, poster, poster verification, and cash offer. When there are no open help posts, it shows "No open help requests" and a **Post moving help** button.
 11. When a mover clicks **Respond** on a help post, the system asks for a message, then starts a conversation with the poster.
 12. The system hides the response buttons on the user's own posts and on sold listings. The API rejects a response to the user's own post with status `422` and a response to a sold listing or closed help post with status `409`.
 13. When a user responds to the same post again, the system adds the message to their existing conversation.
@@ -77,7 +78,7 @@ See `docs/CRC_DIAGRAM.md` for the CRC cards and `docs/ER_DIAGRAM.md` for the dat
 6. The system shows **Verified SCU student** for any account with an `@scu.edu` email, and **Not verified** otherwise, on listings, listing details, help posts, conversations, and the user's profile.
 7. Public profiles include `id`, `name`, `residence`, `bio`, and `verified`. They never include the email or password hash.
 
-**Known limit:** The MVP confirms the email domain, not ownership of the mailbox. Confirming ownership requires a mail service or SCU single sign-on, which `REQUIREMENTS.md` lists as future work.
+**Known limit:** The MVP confirms the email domain, not ownership of the mailbox. Confirming ownership requires a mail service or SCU single sign-on, which [REQUIREMENTS.md](REQUIREMENTS.md) lists as future work.
 
 ## API reference
 
@@ -114,24 +115,31 @@ Set `post_type` to `listing` or `help`. Successful responses use the shape `{ "d
 | `405` | The method is not supported. |
 | `409` | The email already has an account, or the post is sold or closed. |
 | `422` | A field failed validation. |
-| `500` | The data store could not be read or written. |
+| `500` | The database could not be opened, read, or written. |
 
 ## Data model
 
-`data/store.json` holds the `users`, `listings`, `help_posts`, `conversations`, and `messages` arrays. See `docs/ER_DIAGRAM.md` for every field.
+The app stores its data in a SQLite database with six tables: `users`, `listings`, `listing_photos`, `help_posts`, `conversations`, and `messages`. [`data/schema.sql`](../data/schema.sql) creates them and lists every column, and the [ER diagram](ER_DIAGRAM.png) shows how the tables relate.
 
-| Record | ID format | Status values |
-| --- | --- | --- |
-| User | `usr_` + random hex | none |
-| Listing | `lst_` + random hex | `available` or `sold` |
-| Help post | `hlp_` + random hex | `open` or `closed` |
-| Conversation | `cnv_` + random hex | none |
-| Message | `msg_` + random hex | none |
+1. Data persists across sessions and server restarts. The app supports creating, reading, updating, and deleting listings and help posts; creating, reading, and updating accounts, conversations, and messages.
+2. On its first request, the app creates the database and loads the sample data in `data/seed.sql`. It never reloads the sample data into an existing database.
+3. All queries use prepared statements with bound parameters, so user input is never inserted directly into SQL.
+4. Creating a post with its photos, and creating a conversation with its first message, each run in a transaction, so either every row is saved or none is.
+5. Foreign keys and `CHECK` constraints reject invalid data even if the app's own validation is bypassed.
+
+| Record | Table | ID format | Status values |
+| --- | --- | --- | --- |
+| User | `users` | `usr_` + random hex | none |
+| Listing | `listings` (photos in `listing_photos`) | `lst_` + random hex | `available` or `sold` |
+| Help post | `help_posts` | `hlp_` + random hex | `open` or `closed` |
+| Conversation | `conversations` | `cnv_` + random hex | none |
+| Message | `messages` | `msg_` + random hex | none |
 
 All timestamps use ISO 8601 in UTC. Sample users have an empty `password_hash`, so nobody can sign in as them.
 
 ## Testing
 
-- `*.unit.php` and `*.unit.test.mjs` files call plain functions directly and need no server. Model tests use a temporary data file.
+- `*.unit.php` and `*.unit.test.mjs` files call plain functions directly and need no server. Model tests use a temporary SQLite database built from the real schema.
+- `tests/database.unit.php` checks that data survives a restart, that sample data loads only once, and that constraints, cascades, and transactions work.
 - `tests/api.test.mjs` is the integration test. It sends HTTP requests to a running PHP server.
 - Every core feature has a test of its expected behavior, plus tests for boundaries, invalid input, and failure states.

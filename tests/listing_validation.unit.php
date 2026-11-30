@@ -13,12 +13,25 @@ $validListing = [
     'photos' => ['assets/desk.svg'],
     'price' => 12,
     'category' => 'Other',
+    'category_detail' => 'Lighting',
     'condition' => 'Good',
     'location' => 'West Hall',
 ];
 
 $listing = validateListing($validListing);
 checkSame('Desk lamp', $listing['name'], 'A valid name should be preserved');
+checkSame('Lighting', $listing['category_detail'], 'An "Other" listing should keep its typed category name');
+
+$trimmedCategory = validateListing([...$validListing, 'category_detail' => '  Lighting  ']);
+checkSame('Lighting', $trimmedCategory['category_detail'], 'A typed category name should be trimmed');
+
+$namedCategory = validateListing([...$validListing, 'category' => 'Furniture', 'category_detail' => 'Ignored']);
+checkSame('', $namedCategory['category_detail'], 'A listed category should not keep a typed category name');
+
+$withoutDetail = $validListing;
+unset($withoutDetail['category_detail']);
+$furniture = validateListing([...$withoutDetail, 'category' => 'Furniture']);
+checkSame('Furniture', $furniture['category'], 'A listed category should not need a typed category name');
 checkSame(12.0, $listing['price'], 'A valid price should be normalized');
 checkSame('available', $listing['status'], 'A new listing should be available');
 
@@ -33,6 +46,8 @@ $invalidListings = [
     ['changes' => ['price' => 'free'], 'field' => 'price'],
     ['changes' => ['price' => 100001], 'field' => 'price'],
     ['changes' => ['category' => 'Cars'], 'field' => 'category'],
+    ['changes' => ['category_detail' => '   '], 'field' => 'category_detail'],
+    ['changes' => ['category_detail' => str_repeat('x', 41)], 'field' => 'category_detail'],
     ['changes' => ['condition' => 'Broken'], 'field' => 'condition'],
     ['changes' => ['location' => ''], 'field' => 'location'],
     ['changes' => ['photos' => array_fill(0, 5, 'assets/desk.svg')], 'field' => 'photos'],

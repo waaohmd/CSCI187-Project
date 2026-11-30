@@ -101,13 +101,19 @@ function validateListing(array $data, ?array $existingListing = null): array
     $photos = array_key_exists('photos', $data)
         ? validatedPhotos($data)
         : ($existingListing['photos'] ?? []);
+    $category = allowedValue($data, 'category', LISTING_CATEGORIES, 'Category');
+    // "Other" needs the seller's own category name; every other category ignores it.
+    $categoryDetail = $category === 'Other'
+        ? requiredText($data, 'category_detail', 40, 'Category name')
+        : '';
 
     return [
         'name' => requiredText($data, 'name', 80, 'Item name'),
         'description' => requiredText($data, 'description', 800, 'Description'),
         'photos' => $photos,
         'price' => moneyValue($data, 'price', 0, 100000, 'Price'),
-        'category' => allowedValue($data, 'category', LISTING_CATEGORIES, 'Category'),
+        'category' => $category,
+        'category_detail' => $categoryDetail,
         'condition' => allowedValue($data, 'condition', LISTING_CONDITIONS, 'Condition'),
         'location' => requiredText($data, 'location', 100, 'Pickup location'),
         'status' => $existingListing['status'] ?? 'available',

@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Author: Abhinav Raghavendra
 
 require_once __DIR__ . '/../src/ConversationModel.php';
-require_once __DIR__ . '/php_test_helpers.php';
+require_once __DIR__ . '/database_test_helpers.php';
 
 use CampusMarketplace\Domain\ConflictError;
 use CampusMarketplace\Domain\NotFoundError;
@@ -14,9 +14,8 @@ use function CampusMarketplace\Model\getConversation;
 use function CampusMarketplace\Model\listConversations;
 use function CampusMarketplace\Model\respondToPost;
 use function CampusMarketplace\Model\sendMessage;
+use function CampusMarketplace\Model\removePost;
 use function CampusMarketplace\Model\updateMeetingLocations;
-use function CampusMarketplace\Persistence\readStore;
-use function CampusMarketplace\Persistence\writeStore;
 
 $sellerId = 'usr_seller';
 $buyerId = 'usr_buyer';
@@ -45,11 +44,9 @@ $store = [
 ];
 $listingResponse = ['post_type' => 'listing', 'post_id' => 'lst_open', 'body' => 'Is this available?'];
 
-$dataFile = tempnam(sys_get_temp_dir(), 'conversation_model_test');
-check($dataFile !== false, 'A temporary data file should be created');
+$dataFile = createTestDatabase($store);
 
 try {
-    writeStore($dataFile, $store);
 
     $buyerConversation = respondToPost($dataFile, $buyerId, [...$listingResponse, 'dropoff_location' => 'East Hall']);
     check(str_starts_with($buyerConversation['id'], 'cnv_'), 'A conversation ID should use the conversation prefix');
@@ -88,7 +85,7 @@ try {
             "A response to a {$case['label']} should be rejected"
         );
     }
-    checkSame(2, count(readStore($dataFile)['conversations']), 'Rejected responses should not create conversations');
+    checkSame(2, countRows($dataFile, 'conversations'), 'Rejected responses should not create conversations');
 
     $sellerReply = sendMessage($dataFile, $sellerId, $buyerConversation['id'], ['body' => 'Yes, it is.']);
     checkSame($buyerId, $sellerReply['other_user']['id'], 'A seller should talk to the buyer');
@@ -132,6 +129,13 @@ try {
     checkSame(2, count(listConversations($dataFile, $buyerId)), 'A user should see each of their conversations');
     checkSame(1, count(listConversations($dataFile, $sellerId)), 'A user should see only their conversations');
     checkSame([], listConversations($dataFile, 'usr_stranger'), 'A stranger should see no conversations');
+
+    // Removing a post keeps its conversations readable: the link is cleared, the title and messages stay.
+    removePost($dataFile, 'listings', $sellerId, 'lst_open');
+    $orphaned = getConversation($dataFile, $buyerId, $buyerConversation['id']);
+    checkSame(null, $orphaned['post_id'], 'A removed post should no longer be linked');
+    checkSame('Desk', $orphaned['post_title'], 'A conversation should keep the removed post title');
+    checkSame(3, count($orphaned['messages']), 'A conversation should keep its messages after the post is removed');
 } finally {
     unlink($dataFile);
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Author: Abhinav Raghavendra
 
 require_once __DIR__ . '/../src/PostModel.php';
-require_once __DIR__ . '/php_test_helpers.php';
+require_once __DIR__ . '/database_test_helpers.php';
 
 use CampusMarketplace\Domain\OwnershipError;
 use CampusMarketplace\Domain\NotFoundError;
@@ -16,7 +16,6 @@ use function CampusMarketplace\Model\listPosts;
 use function CampusMarketplace\Model\removePost;
 use function CampusMarketplace\Model\sellListing;
 use function CampusMarketplace\Model\updatePost;
-use function CampusMarketplace\Persistence\writeStore;
 
 $validListing = [
     'name' => 'Desk lamp',
@@ -24,6 +23,7 @@ $validListing = [
     'photos' => [],
     'price' => 12,
     'category' => 'Other',
+    'category_detail' => 'Lighting',
     'condition' => 'Good',
     'location' => 'West Hall',
 ];
@@ -42,15 +42,14 @@ $users = [
     ['id' => $userId, 'name' => 'Current Student', 'email' => 'current@scu.edu'],
     ['id' => 'usr_other', 'name' => 'Other Student', 'email' => 'other@example.com'],
 ];
-$ownedListing = [...$validListing, 'id' => 'lst_owned', 'owner_id' => $userId, 'status' => 'available'];
-$otherListing = [...$validListing, 'id' => 'lst_other', 'owner_id' => 'usr_other', 'status' => 'available'];
+// The owned listing is newer, so newest-first order is: created, owned, other.
+$ownedListing = [...$validListing, 'id' => 'lst_owned', 'owner_id' => $userId, 'status' => 'available', 'photos' => ['assets/desk.svg'], 'created_at' => '2026-10-02T12:00:00Z'];
+$otherListing = [...$validListing, 'id' => 'lst_other', 'owner_id' => 'usr_other', 'status' => 'available', 'created_at' => '2026-10-01T12:00:00Z'];
 $otherHelpPost = [...$validHelpPost, 'id' => 'hlp_other', 'owner_id' => 'usr_other', 'status' => 'open'];
 
-$dataFile = tempnam(sys_get_temp_dir(), 'post_model_test');
-check($dataFile !== false, 'A temporary data file should be created');
+$dataFile = createTestDatabase(['users' => $users, 'listings' => [$ownedListing, $otherListing], 'help_posts' => [$otherHelpPost]]);
 
 try {
-    writeStore($dataFile, ['users' => $users, 'listings' => [$ownedListing, $otherListing], 'help_posts' => [$otherHelpPost]]);
 
     check(isKnownResource('listings'), 'Listings should be a known resource');
     check(isKnownResource('help'), 'Help should be a known resource');
@@ -116,6 +115,19 @@ try {
     foreach ($missingPostActions as $missingPostAction) {
         expectException($missingPostAction, NotFoundError::class, 'A missing post should be reported');
     }
+
+    // Photos live in their own table and must come back in the order they were added.
+    $photos = ['assets/chair.svg', 'assets/desk.svg'];
+    $photoListing = createPost($dataFile, 'listings', $userId, [...$validListing, 'photos' => $photos]);
+    checkSame($photos, $photoListing['photos'], 'A listing should keep its photos in order');
+    $withoutPhotoField = $validListing;
+    unset($withoutPhotoField['photos']);
+    $keptPhotos = updatePost($dataFile, 'listings', $userId, $photoListing['id'], [...$withoutPhotoField, 'name' => 'Renamed lamp']);
+    checkSame($photos, $keptPhotos['photos'], 'Editing without a photos field should keep the photos');
+    $replacedPhotos = updatePost($dataFile, 'listings', $userId, $photoListing['id'], [...$validListing, 'photos' => ['assets/desk.svg']]);
+    checkSame(['assets/desk.svg'], $replacedPhotos['photos'], 'Editing with photos should replace them');
+    removePost($dataFile, 'listings', $userId, $photoListing['id']);
+    checkSame(0, countRows($dataFile, 'listing_photos', 'listing_id = ?', [$photoListing['id']]), 'Removing a listing should remove its photos');
 
     $removedListing = removePost($dataFile, 'listings', $userId, 'lst_owned');
     checkSame('lst_owned', $removedListing['id'], 'Removing should return the removed post');
