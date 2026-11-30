@@ -9,57 +9,65 @@ require_once __DIR__ . '/Store.php';
 use CampusMarketplace\Domain\AuthenticationError;
 use CampusMarketplace\Domain\ConflictError;
 use CampusMarketplace\Domain\NotFoundError;
-use function CampusMarketplace\Domain\findPostIndex;
-use function CampusMarketplace\Domain\findRecord;
+use PDO;
+use PDOException;
 use function CampusMarketplace\Domain\normalizedEmail;
 use function CampusMarketplace\Domain\publicUser;
 use function CampusMarketplace\Domain\validateProfile;
 use function CampusMarketplace\Domain\validateRegistration;
-use function CampusMarketplace\Persistence\readStore;
-use function CampusMarketplace\Persistence\writeStore;
+use function CampusMarketplace\Persistence\fetchOne;
+use function CampusMarketplace\Persistence\insertRow;
+use function CampusMarketplace\Persistence\isUniqueViolation;
+use function CampusMarketplace\Persistence\newId;
+use function CampusMarketplace\Persistence\openDatabase;
+use function CampusMarketplace\Persistence\timestamp;
+use function CampusMarketplace\Persistence\updateRow;
 
 function accountView(array $user): array
 {
     return [...publicUser($user), 'email' => $user['email']];
 }
 
-function findUserByEmail(array $users, string $email): ?array
+function findUser(PDO $database, string $userId): ?array
 {
-    foreach ($users as $user) {
-        if ($user['email'] === $email) {
-            return $user;
-        }
-    }
-
-    return null;
+    return fetchOne($database, 'SELECT * FROM users WHERE id = ?', [$userId]);
 }
 
-function registerUser(string $dataFile, array $data): array
+function findUserByEmail(PDO $database, string $email): ?array
 {
-    $store = readStore($dataFile);
-    $registration = validateRegistration($data);
-    if (findUserByEmail($store['users'], $registration['email']) !== null) {
-        throw new ConflictError('An account with this email already exists.');
-    }
+    return fetchOne($database, 'SELECT * FROM users WHERE email = ?', [$email]);
+}
 
+function registerUser(string $databaseFile, array $data): array
+{
+    $database = openDatabase($databaseFile);
+    $registration = validateRegistration($data);
     $user = [
-        'id' => 'usr_' . bin2hex(random_bytes(5)),
+        'id' => newId('usr_'),
         'name' => $registration['name'],
         'email' => $registration['email'],
         'password_hash' => password_hash($registration['password'], PASSWORD_DEFAULT),
         'residence' => $registration['residence'],
         'bio' => $registration['bio'],
-        'created_at' => gmdate('c'),
+        'created_at' => timestamp(),
     ];
-    array_unshift($store['users'], $user);
-    writeStore($dataFile, $store);
+
+    try {
+        insertRow($database, 'users', $user);
+    } catch (PDOException $error) {
+        // The UNIQUE email column also stops two sign-ups that arrive at the same moment.
+        if (isUniqueViolation($error)) {
+            throw new ConflictError('An account with this email already exists.');
+        }
+        throw $error;
+    }
 
     return accountView($user);
 }
 
-function authenticateUser(string $dataFile, array $data): array
+function authenticateUser(string $databaseFile, array $data): array
 {
-    $user = findUserByEmail(readStore($dataFile)['users'], normalizedEmail($data));
+    $user = findUserByEmail(openDatabase($databaseFile), normalizedEmail($data));
     $password = (string) ($data['password'] ?? '');
     if ($user === null || !password_verify($password, $user['password_hash'])) {
         throw new AuthenticationError('Email or password is incorrect.');
@@ -68,16 +76,16 @@ function authenticateUser(string $dataFile, array $data): array
     return accountView($user);
 }
 
-function findAccount(string $dataFile, string $userId): ?array
+function findAccount(string $databaseFile, string $userId): ?array
 {
-    $user = findRecord(readStore($dataFile)['users'], $userId);
+    $user = findUser(openDatabase($databaseFile), $userId);
 
     return $user === null ? null : accountView($user);
 }
 
-function getPublicProfile(string $dataFile, string $userId): array
+function getPublicProfile(string $databaseFile, string $userId): array
 {
-    $user = findRecord(readStore($dataFile)['users'], $userId);
+    $user = findUser(openDatabase($databaseFile), $userId);
     if ($user === null) {
         throw new NotFoundError('User not found.');
     }
@@ -85,16 +93,14 @@ function getPublicProfile(string $dataFile, string $userId): array
     return publicUser($user);
 }
 
-function updateProfile(string $dataFile, string $userId, array $data): array
+function updateProfile(string $databaseFile, string $userId, array $data): array
 {
-    $store = readStore($dataFile);
-    $userIndex = findPostIndex($store['users'], $userId);
-    if ($userIndex < 0) {
+    $database = openDatabase($databaseFile);
+    if (findUser($database, $userId) === null) {
         throw new NotFoundError('User not found.');
     }
 
-    $store['users'][$userIndex] = array_merge($store['users'][$userIndex], validateProfile($data));
-    writeStore($dataFile, $store);
+    updateRow($database, 'users', $userId, [...validateProfile($data), 'updated_at' => timestamp()]);
 
-    return accountView($store['users'][$userIndex]);
+    return accountView(findUser($database, $userId));
 }

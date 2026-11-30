@@ -13,7 +13,10 @@ header('Content-Type: text/html; charset=utf-8');
 </head>
 <body>
   <header class="site-header">
-    <a href="#marketplace" class="brand" data-view="marketplace">Campus Marketplace</a>
+    <a href="#marketplace" class="brand" data-view="marketplace">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#f5a524"/><path d="M8 13.5 16 9l8 4.5v9L16 27l-8-4.5z" fill="#fff"/><path d="M8 13.5 16 18l8-4.5M16 18v9" fill="none" stroke="#1b2a4e" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      <span>Campus Marketplace</span>
+    </a>
     <nav aria-label="Main navigation">
       <button class="nav-button active" data-view="marketplace">Marketplace</button>
       <button class="nav-button" data-view="help">Moving help</button>
@@ -22,7 +25,7 @@ header('Content-Type: text/html; charset=utf-8');
       <button class="nav-button" data-view="profile">Profile</button>
     </nav>
     <div class="account-actions">
-      <span id="account-name" class="meta" hidden></span>
+      <span id="account-name" class="account-name" hidden></span>
       <button class="button secondary" id="sign-in-button">Sign in</button>
       <button class="button secondary" id="sign-out-button" hidden>Sign out</button>
     </div>
@@ -30,29 +33,34 @@ header('Content-Type: text/html; charset=utf-8');
 
   <main class="container">
     <div class="page-heading">
+      <span class="page-icon" id="page-icon" aria-hidden="true">🛍️</span>
       <div><h1 id="page-title">Items for sale</h1><p id="page-description">Buy used items from students nearby.</p></div>
     </div>
 
     <section id="marketplace-view" class="view-panel">
       <div class="marketplace-actions">
-        <button class="button secondary" data-open-form="help">Post moving help</button>
         <button class="button primary" data-open-form="listing">List an item</button>
       </div>
       <div class="filters">
-        <label>Search<input id="search" type="search" placeholder="Search items"></label>
+        <label>Search<input id="search" type="search" placeholder="Try “desk”, “lamp”, or “West Hall”"></label>
         <label>Category<select id="category-filter"><option value="all">All categories</option><option>Furniture</option><option>Appliances</option><option>Electronics</option><option>Clothing</option><option>School supplies</option><option>Other</option></select></label>
         <label>Condition<select id="condition-filter"><option value="all">Any condition</option><option>Like new</option><option>Good</option><option>Fair</option><option>Well loved</option></select></label>
       </div>
       <div class="card-grid" id="listing-grid"></div>
     </section>
 
-    <section id="help-view" class="view-panel" hidden><div class="help-list" id="help-list"></div></section>
+    <section id="help-view" class="view-panel" hidden>
+      <div class="marketplace-actions">
+        <button class="button primary" data-open-form="help">Post moving help</button>
+      </div>
+      <div class="help-list" id="help-list"></div>
+    </section>
 
     <section id="mine-view" class="view-panel" hidden>
       <div class="summary" id="mine-summary"></div>
       <div class="my-posts-grid">
-        <div><h2>My listings</h2><div id="my-listings" class="post-list"></div></div>
-        <div><h2>My help posts</h2><div id="my-help" class="post-list"></div></div>
+        <div><h2 class="section-title">🏷️ My listings</h2><div id="my-listings" class="post-list"></div></div>
+        <div><h2 class="section-title">🚚 My help posts</h2><div id="my-help" class="post-list"></div></div>
       </div>
     </section>
 
@@ -87,7 +95,7 @@ header('Content-Type: text/html; charset=utf-8');
       </form>
     </section>
 
-    <div class="empty-state" id="empty-state" hidden><h2>No posts found</h2><p>Create a new post or change your filters.</p></div>
+    <div class="empty-state" id="empty-state" hidden></div>
   </main>
 
   <dialog id="post-dialog">
@@ -95,12 +103,14 @@ header('Content-Type: text/html; charset=utf-8');
 
     <form id="listing-form" class="post-form">
       <input type="hidden" name="id">
+      <p class="required-note"><span class="required-mark" aria-hidden="true">*</span> Required field</p>
       <label>Item name<input name="name" required maxlength="80"></label>
       <label>Description<textarea name="description" required maxlength="800" rows="4"></textarea></label>
       <div class="form-row">
         <label>Price ($)<input name="price" type="number" required min="0" max="100000" step="0.01"></label>
         <label>Category<select name="category" required><option value="">Select category</option><option>Furniture</option><option>Appliances</option><option>Electronics</option><option>Clothing</option><option>School supplies</option><option>Other</option></select></label>
       </div>
+      <label id="category-detail-field" hidden><span>Category name<span class="required-mark" aria-hidden="true">*</span></span><input name="category_detail" maxlength="40" placeholder="e.g. Sports equipment"></label>
       <div class="form-row">
         <label>Condition<select name="condition" required><option value="">Select condition</option><option>Like new</option><option>Good</option><option>Fair</option><option>Well loved</option></select></label>
         <label>Pickup location<input name="location" required maxlength="100"></label>
@@ -112,6 +122,7 @@ header('Content-Type: text/html; charset=utf-8');
 
     <form id="help-form" class="post-form" hidden>
       <input type="hidden" name="id">
+      <p class="required-note"><span class="required-mark" aria-hidden="true">*</span> Required field</p>
       <label>What help do you need?<input name="title" required maxlength="100"></label>
       <div class="form-row">
         <label>Type<select name="type" required><option>Delivery</option><option>Moving & lifting</option><option>Hauling</option><option>Driving</option></select></label>

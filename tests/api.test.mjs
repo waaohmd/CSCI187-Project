@@ -41,6 +41,7 @@ const listingBody = {
   photos: [],
   price: 12,
   category: 'Other',
+  category_detail: 'Lighting',
   condition: 'Good',
   location: 'Test Hall'
 };

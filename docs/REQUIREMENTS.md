@@ -1,14 +1,14 @@
 # Requirements — Campus Community Marketplace
 
-These requirements describe what students need from the app. See `SPECIFICATIONS.md` for how the system meets each requirement and `PROJECT_BRIEF.md` for the full vision.
+These requirements describe what students need from the app. See [SPECIFICATIONS.md](SPECIFICATIONS.md) for how the system meets each requirement and [PROJECT_BRIEF.md](../PROJECT_BRIEF.md) for the full vision.
 
 ## MVP requirements (implemented)
 
 ### Posting
 
 1. User should be able to list items with a description of the product.
-2. User should be able to add an item name, description, photos, price, category, and condition to their listings.
-3. User should be able to post a need for a mover or delivery help, including specific to/from destination locations.
+2. User should be able to add an item name, description, photos, price, category, and condition to their listings, and type their own category name when none of the listed categories fits.
+3. User should be able to post a need for a mover or delivery help, including specific to/from destination locations, a cash offer, and a date and time that has not already passed.
 4. User should be able to sell items on the app.
 5. User should be able to edit or remove their listings and posts.
 
@@ -54,7 +54,8 @@ These requirements describe what students need from the app. See `SPECIFICATIONS
 ## Non-functional requirements
 
 - The app should work in a desktop or mobile web browser without installing anything.
-- The app should keep saved posts, accounts, and conversations after the server restarts.
+- The app should store its data in a SQL database and keep saved posts, accounts, and conversations after the server restarts.
+- The app should mark every required form field so users know what they must fill in.
 - The app should reject invalid input on the server, not only in the browser form.
 - The app should store passwords only as salted hashes.
 - The app should pass every automated check in CI before changes merge to `main`.

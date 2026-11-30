@@ -5,29 +5,37 @@ namespace CampusMarketplace\Model;
 
 require_once __DIR__ . '/Domain.php';
 require_once __DIR__ . '/Store.php';
+require_once __DIR__ . '/PostModel.php';
 
 use CampusMarketplace\Domain\NotFoundError;
 use CampusMarketplace\Domain\ValidationError;
+use PDO;
 use function CampusMarketplace\Domain\assertCanRespond;
 use function CampusMarketplace\Domain\assertConversationParticipant;
-use function CampusMarketplace\Domain\findPostIndex;
-use function CampusMarketplace\Domain\findRecord;
 use function CampusMarketplace\Domain\publicUser;
 use function CampusMarketplace\Domain\validateMeetingLocations;
 use function CampusMarketplace\Domain\validateMessageBody;
-use function CampusMarketplace\Persistence\readStore;
-use function CampusMarketplace\Persistence\writeStore;
+use function CampusMarketplace\Persistence\fetchAll;
+use function CampusMarketplace\Persistence\fetchOne;
+use function CampusMarketplace\Persistence\insertRow;
+use function CampusMarketplace\Persistence\inTransaction;
+use function CampusMarketplace\Persistence\newId;
+use function CampusMarketplace\Persistence\openDatabase;
+use function CampusMarketplace\Persistence\timestamp;
+use function CampusMarketplace\Persistence\updateRow;
 
-const POST_TYPE_COLLECTIONS = ['listing' => 'listings', 'help' => 'help_posts'];
+// Maps each conversation post_type to the API resource and the conversations column that links to it.
+const POST_TYPE_RESOURCES = ['listing' => 'listings', 'help' => 'help'];
+const POST_TYPE_COLUMNS = ['listing' => 'listing_id', 'help' => 'help_post_id'];
 
-function respondedPost(array $store, array $data): array
+function respondedPost(PDO $database, array $data): array
 {
     $postType = (string) ($data['post_type'] ?? '');
-    if (!array_key_exists($postType, POST_TYPE_COLLECTIONS)) {
+    if (!array_key_exists($postType, POST_TYPE_RESOURCES)) {
         throw new ValidationError('post_type', 'Post type is invalid.');
     }
 
-    $post = findRecord($store[POST_TYPE_COLLECTIONS[$postType]], (string) ($data['post_id'] ?? ''));
+    $post = findPost($database, POST_TYPE_RESOURCES[$postType], (string) ($data['post_id'] ?? ''));
     if ($post === null) {
         throw new NotFoundError('Post not found.');
     }
@@ -38,135 +46,141 @@ function respondedPost(array $store, array $data): array
 function newConversation(array $post, string $postType, string $userId, array $locations): array
 {
     $isListing = $postType === 'listing';
+    $now = timestamp();
 
     return [
-        'id' => 'cnv_' . bin2hex(random_bytes(5)),
+        'id' => newId('cnv_'),
         'post_type' => $postType,
-        'post_id' => $post['id'],
+        'listing_id' => $isListing ? $post['id'] : null,
+        'help_post_id' => $isListing ? null : $post['id'],
         'post_title' => $isListing ? $post['name'] : $post['title'],
         'owner_id' => $post['owner_id'],
         'responder_id' => $userId,
         'pickup_location' => $locations['pickup_location'] ?: ($isListing ? $post['location'] : $post['from_location']),
         'dropoff_location' => $locations['dropoff_location'] ?: ($isListing ? '' : $post['to_location']),
-        'created_at' => gmdate('c'),
+        'created_at' => $now,
+        'updated_at' => $now,
     ];
 }
 
-function findResponderConversationIndex(array $conversations, array $post, string $postType, string $userId): int
+function findResponderConversation(PDO $database, array $post, string $postType, string $userId): ?array
 {
-    foreach ($conversations as $index => $conversation) {
-        $isSamePost = $conversation['post_type'] === $postType && $conversation['post_id'] === $post['id'];
-        if ($isSamePost && $conversation['responder_id'] === $userId) {
-            return $index;
-        }
-    }
+    $postColumn = POST_TYPE_COLUMNS[$postType];
 
-    return -1;
+    return fetchOne(
+        $database,
+        "SELECT * FROM conversations WHERE $postColumn = ? AND responder_id = ?",
+        [$post['id'], $userId]
+    );
 }
 
-function appendMessage(array $store, int $conversationIndex, string $senderId, string $body): array
+function appendMessage(PDO $database, string $conversationId, string $senderId, string $body): void
 {
-    $sentAt = gmdate('c');
-    $store['messages'][] = [
-        'id' => 'msg_' . bin2hex(random_bytes(5)),
-        'conversation_id' => $store['conversations'][$conversationIndex]['id'],
+    $sentAt = timestamp();
+    insertRow($database, 'messages', [
+        'id' => newId('msg_'),
+        'conversation_id' => $conversationId,
         'sender_id' => $senderId,
         'body' => $body,
         'created_at' => $sentAt,
-    ];
-    $store['conversations'][$conversationIndex]['updated_at'] = $sentAt;
-
-    return $store;
+    ]);
+    updateRow($database, 'conversations', $conversationId, ['updated_at' => $sentAt]);
 }
 
-function conversationView(array $conversation, array $store, string $userId): array
+function conversationView(PDO $database, array $conversation, string $userId): array
 {
     $otherUserId = $conversation['owner_id'] === $userId ? $conversation['responder_id'] : $conversation['owner_id'];
-    $otherUser = findRecord($store['users'], $otherUserId);
-    $messages = array_filter(
-        $store['messages'],
-        fn (array $message) => $message['conversation_id'] === $conversation['id']
+    $otherUser = fetchOne($database, 'SELECT * FROM users WHERE id = ?', [$otherUserId]);
+    $messages = fetchAll(
+        $database,
+        'SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid',
+        [$conversation['id']]
     );
+
+    // post_id is null once the post has been removed; post_title still names it.
+    $postId = $conversation['listing_id'] ?? $conversation['help_post_id'];
+    unset($conversation['listing_id'], $conversation['help_post_id']);
 
     return [
         ...$conversation,
+        'post_id' => $postId,
         'other_user' => $otherUser === null ? null : publicUser($otherUser),
-        'messages' => array_values($messages),
+        'messages' => $messages,
     ];
 }
 
-function participantConversationIndex(array $store, string $conversationId, string $userId): int
+function participantConversation(PDO $database, string $conversationId, string $userId): array
 {
-    $conversationIndex = findPostIndex($store['conversations'], $conversationId);
-    if ($conversationIndex < 0) {
+    $conversation = fetchOne($database, 'SELECT * FROM conversations WHERE id = ?', [$conversationId]);
+    if ($conversation === null) {
         throw new NotFoundError('Conversation not found.');
     }
-    assertConversationParticipant($store['conversations'][$conversationIndex], $userId);
+    assertConversationParticipant($conversation, $userId);
 
-    return $conversationIndex;
+    return $conversation;
 }
 
-function listConversations(string $dataFile, string $userId): array
+function freshConversationView(PDO $database, string $conversationId, string $userId): array
 {
-    $store = readStore($dataFile);
-    $conversations = array_filter(
-        $store['conversations'],
-        fn (array $conversation) => in_array($userId, [$conversation['owner_id'], $conversation['responder_id']], true)
+    return conversationView($database, participantConversation($database, $conversationId, $userId), $userId);
+}
+
+function listConversations(string $databaseFile, string $userId): array
+{
+    $database = openDatabase($databaseFile);
+    $conversations = fetchAll(
+        $database,
+        'SELECT * FROM conversations WHERE owner_id = ? OR responder_id = ? ORDER BY updated_at DESC, rowid DESC',
+        [$userId, $userId]
     );
-    usort($conversations, fn (array $first, array $second) => strcmp($second['updated_at'], $first['updated_at']));
 
-    return array_map(fn (array $conversation) => conversationView($conversation, $store, $userId), $conversations);
+    return array_map(fn (array $conversation) => conversationView($database, $conversation, $userId), $conversations);
 }
 
-function getConversation(string $dataFile, string $userId, string $conversationId): array
+function getConversation(string $databaseFile, string $userId, string $conversationId): array
 {
-    $store = readStore($dataFile);
-    $conversationIndex = participantConversationIndex($store, $conversationId, $userId);
-
-    return conversationView($store['conversations'][$conversationIndex], $store, $userId);
+    return freshConversationView(openDatabase($databaseFile), $conversationId, $userId);
 }
 
-function respondToPost(string $dataFile, string $userId, array $data): array
+function respondToPost(string $databaseFile, string $userId, array $data): array
 {
-    $store = readStore($dataFile);
-    $post = respondedPost($store, $data);
+    $database = openDatabase($databaseFile);
+    $post = respondedPost($database, $data);
     assertCanRespond($post, $userId);
     $body = validateMessageBody($data);
     $locations = validateMeetingLocations($data);
-
     $postType = (string) $data['post_type'];
-    $conversationIndex = findResponderConversationIndex($store['conversations'], $post, $postType, $userId);
-    if ($conversationIndex < 0) {
-        array_unshift($store['conversations'], newConversation($post, $postType, $userId, $locations));
-        $conversationIndex = 0;
-    }
 
-    $store = appendMessage($store, $conversationIndex, $userId, $body);
-    writeStore($dataFile, $store);
+    // Creating the conversation and its first message must succeed or fail together.
+    $conversationId = inTransaction($database, function () use ($database, $post, $postType, $userId, $locations, $body) {
+        $conversation = findResponderConversation($database, $post, $postType, $userId);
+        if ($conversation === null) {
+            $conversation = newConversation($post, $postType, $userId, $locations);
+            insertRow($database, 'conversations', $conversation);
+        }
+        appendMessage($database, $conversation['id'], $userId, $body);
 
-    return conversationView($store['conversations'][$conversationIndex], $store, $userId);
+        return $conversation['id'];
+    });
+
+    return freshConversationView($database, $conversationId, $userId);
 }
 
-function sendMessage(string $dataFile, string $userId, string $conversationId, array $data): array
+function sendMessage(string $databaseFile, string $userId, string $conversationId, array $data): array
 {
-    $store = readStore($dataFile);
-    $conversationIndex = participantConversationIndex($store, $conversationId, $userId);
-    $store = appendMessage($store, $conversationIndex, $userId, validateMessageBody($data));
-    writeStore($dataFile, $store);
+    $database = openDatabase($databaseFile);
+    participantConversation($database, $conversationId, $userId);
+    $body = validateMessageBody($data);
+    inTransaction($database, fn () => appendMessage($database, $conversationId, $userId, $body));
 
-    return conversationView($store['conversations'][$conversationIndex], $store, $userId);
+    return freshConversationView($database, $conversationId, $userId);
 }
 
-function updateMeetingLocations(string $dataFile, string $userId, string $conversationId, array $data): array
+function updateMeetingLocations(string $databaseFile, string $userId, string $conversationId, array $data): array
 {
-    $store = readStore($dataFile);
-    $conversationIndex = participantConversationIndex($store, $conversationId, $userId);
-    $store['conversations'][$conversationIndex] = array_merge(
-        $store['conversations'][$conversationIndex],
-        validateMeetingLocations($data),
-        ['updated_at' => gmdate('c')]
-    );
-    writeStore($dataFile, $store);
+    $database = openDatabase($databaseFile);
+    participantConversation($database, $conversationId, $userId);
+    updateRow($database, 'conversations', $conversationId, [...validateMeetingLocations($data), 'updated_at' => timestamp()]);
 
-    return conversationView($store['conversations'][$conversationIndex], $store, $userId);
+    return freshConversationView($database, $conversationId, $userId);
 }

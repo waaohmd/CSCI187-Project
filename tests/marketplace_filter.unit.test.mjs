@@ -1,5 +1,5 @@
 // Author: Marc Guo
-// Unit tests for the search and filter specifications in SPECIFICATIONS.md.
+// Unit tests for the search and filter specifications in docs/SPECIFICATIONS.md.
 // Exercise the same pure function used by the page without HTTP, storage, or DOM mocks.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

@@ -1,16 +1,17 @@
-import { canRespondToPost, fillPostForm, filterListings, lastMessagePreview, messageSenderName, openHelpPosts, postsOwnedBy, saveConversationInList, savePostInCollection } from './marketplace.js';
+import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSchedule, lastMessagePreview, localDateString, localTimeString, messageSenderName, openHelpPosts, postsOwnedBy, saveConversationInList, savePostInCollection } from './marketplace.js';
 
 (() => {
   'use strict';
 
   const CONVERSATION_REFRESH_MS = 5000;
+  const DEFAULT_PHOTO = 'assets/no-photo.svg';
   const SIGNED_IN_VIEWS = ['mine', 'messages', 'profile'];
   const state = { user: null, listings: [], help_posts: [], conversations: [], activeConversationId: '', pendingResponse: null, view: 'marketplace', photos: [], pendingDelete: null };
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
   const elements = {
-    title: $('#page-title'), description: $('#page-description'), dialog: $('#post-dialog'),
+    title: $('#page-title'), description: $('#page-description'), pageIcon: $('#page-icon'), dialog: $('#post-dialog'),
     listingForm: $('#listing-form'), helpForm: $('#help-form'), formTitle: $('#form-title'),
     listingGrid: $('#listing-grid'), helpList: $('#help-list'), myListings: $('#my-listings'),
     myHelp: $('#my-help'), summary: $('#mine-summary'), empty: $('#empty-state'),
@@ -24,7 +25,8 @@ import { canRespondToPost, fillPostForm, filterListings, lastMessagePreview, mes
     conversationList: $('#conversation-list'), conversationPanel: $('#conversation-panel'),
     conversationHeading: $('#conversation-heading'), locationsForm: $('#locations-form'),
     messageList: $('#message-list'), messageForm: $('#message-form'),
-    profileForm: $('#profile-form'), profileStatus: $('#profile-status')
+    profileForm: $('#profile-form'), profileStatus: $('#profile-status'),
+    categoryDetailField: $('#category-detail-field')
   };
 
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, character => ({
@@ -33,7 +35,7 @@ import { canRespondToPost, fillPostForm, filterListings, lastMessagePreview, mes
 
   const safePhoto = value => {
     const photo = String(value || '');
-    return /^(assets\/|data:image\/(png|jpeg|webp);base64,)/.test(photo) ? photo : 'assets/mini-fridge.svg';
+    return /^(assets\/|data:image\/(png|jpeg|webp);base64,)/.test(photo) ? photo : DEFAULT_PHOTO;
   };
 
   const money = value => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(Number(value) || 0);
@@ -71,34 +73,102 @@ import { canRespondToPost, fillPostForm, filterListings, lastMessagePreview, mes
     renderAccount(); renderAll();
   }
 
+  const CATEGORY_ICONS = { Furniture: '🪑', Appliances: '🔌', Electronics: '💻', Clothing: '👕', 'School supplies': '📚', Other: '📦' };
+  const HELP_TYPE_ICONS = { Delivery: '📦', 'Moving & lifting': '💪', Hauling: '🛻', Driving: '🚗' };
+  const STATUS_LABELS = { available: 'Available', sold: 'Sold', open: 'Open', closed: 'Closed' };
+  const AVATAR_COLORS = ['#2457d6', '#d9480f', '#2b8a3e', '#7048e8', '#c2255c', '#0b7285'];
+  const VIEW_HEADINGS = {
+    marketplace: { icon: '🛍️', title: 'Items for sale', description: 'Buy used items from students nearby.' },
+    help: { icon: '🚚', title: 'Moving and delivery help', description: 'Post a route and cash offer, or earn money helping another student.' },
+    mine: { icon: '🗂️', title: 'My posts', description: 'Edit, remove, or mark your listings as sold.' },
+    messages: { icon: '💬', title: 'Messages', description: 'Chat with buyers, sellers, and movers, and agree on locations.' },
+    profile: { icon: '🙂', title: 'My profile', description: 'Other students see your name, residence, bio, and verification status.' }
+  };
+
   const verifiedBadge = user => user?.verified
-    ? '<span class="badge verified">Verified SCU student</span>'
+    ? '<span class="badge verified">✓ Verified SCU student</span>'
     : '<span class="badge unverified">Not verified</span>';
 
+  const cssSlug = value => String(value).toLowerCase().replace(/[^a-z]+/g, '-');
+
+  const iconLabel = (icon, label) => `<span aria-hidden="true">${icon}</span> ${escapeHtml(label)}`;
+
+  const categoryBadge = listing => `<span class="badge category-${cssSlug(listing.category)}">${iconLabel(CATEGORY_ICONS[listing.category] ?? '📦', categoryLabel(listing))}</span>`;
+
+  const statusBadge = status => `<span class="badge status-${cssSlug(status)}">${escapeHtml(STATUS_LABELS[status] ?? status)}</span>`;
+
+  const initials = name => String(name || '?').trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+
+  // The same student always gets the same color, so people are easy to recognize across pages.
+  function avatarColor(userId) {
+    const hash = [...String(userId || '')].reduce((total, character) => total + character.charCodeAt(0), 0);
+    return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+  }
+
+  const avatar = user => `<span class="avatar" style="background:${avatarColor(user?.id)}" aria-hidden="true">${escapeHtml(initials(user?.name))}</span>`;
+
+  const personLine = (user, role) => `<div class="person">${avatar(user)}<div><span class="person-name">${escapeHtml(user?.name ?? 'Unknown student')}</span><span class="person-role">${escapeHtml(role)}</span></div>${verifiedBadge(user)}</div>`;
+
+  function emptyStateHtml({ icon, title, text, action }) {
+    const button = action ? `<button class="button primary" ${action.attribute}>${escapeHtml(action.label)}</button>` : '';
+    return `<div class="empty-icon" aria-hidden="true">${icon}</div><h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p>${button}`;
+  }
+
+  function showEmptyState(content) {
+    elements.empty.innerHTML = emptyStateHtml(content);
+    elements.empty.hidden = false;
+  }
+
+  function hideEmptyState() { elements.empty.hidden = true; }
+
+  const listingPhoto = item => safePhoto(item.photos?.[0] || DEFAULT_PHOTO);
+
   function listingCard(item) {
-    const photo = item.photos?.[0] || 'assets/mini-fridge.svg';
     const sold = item.status === 'sold';
-    return `<article class="item-card">
-      <img class="item-photo" src="${escapeHtml(safePhoto(photo))}" alt="${escapeHtml(item.name)}">
+    return `<article class="item-card${sold ? ' is-sold' : ''}">
+      <div class="item-media">
+        <img class="item-photo" src="${escapeHtml(listingPhoto(item))}" alt="${escapeHtml(item.name)}">
+        <span class="price-tag">${money(item.price)}</span>
+        ${sold ? '<span class="sold-ribbon">Sold</span>' : ''}
+      </div>
       <div class="item-body">
-        <div class="card-line"><h2>${escapeHtml(item.name)}</h2><span class="price">${money(item.price)}</span></div>
-        <div><span class="badge">${escapeHtml(item.category)}</span><span class="badge">${escapeHtml(item.condition)}</span>${sold ? '<span class="badge sold">Sold</span>' : ''}</div>
+        <h2>${escapeHtml(item.name)}</h2>
+        <div class="badges">${categoryBadge(item)}<span class="badge condition">${escapeHtml(item.condition)}</span></div>
         <p class="description">${escapeHtml(item.description)}</p>
-        <p class="meta">Pickup: ${escapeHtml(item.location)} · Seller: ${escapeHtml(item.owner?.name)}</p>
-        <div>${verifiedBadge(item.owner)}</div>
-        <div class="post-actions"><button class="small-button" data-action="details" data-resource="listings" data-id="${escapeHtml(item.id)}">View details</button></div>
+        <p class="location">${iconLabel('📍', item.location)}</p>
+        ${personLine(item.owner, 'Seller')}
+        <button class="button secondary card-button" data-action="details" data-resource="listings" data-id="${escapeHtml(item.id)}">View details</button>
       </div>
     </article>`;
   }
 
+  function routeHtml(fromLocation, toLocation) {
+    return `<ol class="route">
+      <li><span class="route-label">Pickup</span>${escapeHtml(fromLocation)}</li>
+      <li><span class="route-label">Drop-off</span>${escapeHtml(toLocation)}</li>
+    </ol>`;
+  }
+
   function helpCard(post) {
+    const respondButton = canRespondToPost(post, state.user)
+      ? `<button class="button primary" data-action="respond" data-resource="help" data-id="${escapeHtml(post.id)}">Respond</button>`
+      : '';
     return `<article class="help-card">
-      <div><h2>${escapeHtml(post.title)}</h2><span class="badge">${escapeHtml(post.type)}</span>
-        <p class="route"><strong>Pickup:</strong> ${escapeHtml(post.from_location)}<br><strong>Drop-off:</strong> ${escapeHtml(post.to_location)}</p>
-        <p>${escapeHtml(post.details)}</p><p class="meta">${dateTime(post.date, post.time)} · Posted by ${escapeHtml(post.owner?.name)}</p>
-        <div>${verifiedBadge(post.owner)}</div>
-        ${canRespondToPost(post, state.user) ? `<div class="post-actions"><button class="small-button" data-action="respond" data-resource="help" data-id="${escapeHtml(post.id)}">Respond</button></div>` : ''}
-      </div><div class="offer">${money(post.offer)}</div>
+      <div class="help-main">
+        <div class="help-header">
+          <span class="type-icon" aria-hidden="true">${HELP_TYPE_ICONS[post.type] ?? '🚚'}</span>
+          <div><h2>${escapeHtml(post.title)}</h2><span class="badge">${escapeHtml(post.type)}</span></div>
+        </div>
+        ${routeHtml(post.from_location, post.to_location)}
+        <p class="help-details">${escapeHtml(post.details)}</p>
+        ${personLine(post.owner, 'Posted by')}
+      </div>
+      <aside class="help-side">
+        <span class="offer">${money(post.offer)}</span>
+        <span class="offer-label">cash offer</span>
+        <span class="when">${iconLabel('📅', dateTime(post.date, post.time))}</span>
+        ${respondButton}
+      </aside>
     </article>`;
   }
 
@@ -111,17 +181,29 @@ import { canRespondToPost, fillPostForm, filterListings, lastMessagePreview, mes
   }
 
   function myListingRow(item) {
-    return `<article class="post-row"><div class="card-line"><h3>${escapeHtml(item.name)}</h3><strong>${money(item.price)}</strong></div>
-      <div><span class="badge">${escapeHtml(item.condition)}</span><span class="badge ${item.status === 'sold' ? 'sold' : ''}">${escapeHtml(item.status)}</span></div>
-      ${actionButtons('listings', item.id, item.status === 'sold' ? null : { action: 'sold', label: 'Mark sold' })}</article>`;
+    return `<article class="post-row with-thumb">
+      <img class="row-thumb" src="${escapeHtml(listingPhoto(item))}" alt="">
+      <div class="row-body">
+        <div class="card-line"><h3>${escapeHtml(item.name)}</h3><strong class="row-price">${money(item.price)}</strong></div>
+        <div class="badges">${statusBadge(item.status)}${categoryBadge(item)}<span class="badge condition">${escapeHtml(item.condition)}</span></div>
+        ${actionButtons('listings', item.id, item.status === 'sold' ? null : { action: 'sold', label: 'Mark sold' })}
+      </div>
+    </article>`;
   }
 
   function myHelpRow(item) {
-    return `<article class="post-row"><div class="card-line"><h3>${escapeHtml(item.title)}</h3><strong>${money(item.offer)}</strong></div>
-      <div><span class="badge ${item.status === 'closed' ? 'sold' : ''}">${escapeHtml(item.status)}</span></div>
-      <p class="meta">${dateTime(item.date, item.time)} · ${escapeHtml(item.from_location)} → ${escapeHtml(item.to_location)}</p>
-      ${actionButtons('help', item.id, item.status === 'closed' ? null : { action: 'close', label: 'Mark closed' })}</article>`;
+    return `<article class="post-row with-thumb">
+      <span class="row-thumb type-icon" aria-hidden="true">${HELP_TYPE_ICONS[item.type] ?? '🚚'}</span>
+      <div class="row-body">
+        <div class="card-line"><h3>${escapeHtml(item.title)}</h3><strong class="row-price">${money(item.offer)}</strong></div>
+        <div class="badges">${statusBadge(item.status)}<span class="badge">${iconLabel('📅', dateTime(item.date, item.time))}</span></div>
+        <p class="meta">${escapeHtml(item.from_location)} → ${escapeHtml(item.to_location)}</p>
+        ${actionButtons('help', item.id, item.status === 'closed' ? null : { action: 'close', label: 'Mark closed' })}
+      </div>
+    </article>`;
   }
+
+  const emptyListHtml = (text, formType, label) => `<div class="empty-inline"><p>${escapeHtml(text)}</p><button class="small-button" data-open-form="${formType}">${escapeHtml(label)}</button></div>`;
 
   function renderMarketplace() {
     const items = filterListings(state.listings, {
@@ -130,31 +212,44 @@ import { canRespondToPost, fillPostForm, filterListings, lastMessagePreview, mes
       condition: elements.condition.value
     });
     elements.listingGrid.innerHTML = items.map(listingCard).join('');
-    toggleEmpty(items.length === 0);
+    if (items.length > 0) hideEmptyState();
+    else if (state.listings.length > 0) showEmptyState({ icon: '🔍', title: 'No items match your search', text: 'Try a different word, or clear the filters to see everything.', action: { label: 'Clear filters', attribute: 'data-clear-filters' } });
+    else showEmptyState({ icon: '🛋️', title: 'No items for sale yet', text: 'Be the first to list something you no longer need.', action: { label: 'List an item', attribute: 'data-open-form="listing"' } });
+  }
+
+  function clearFilters() {
+    elements.search.value = ''; elements.category.value = 'all'; elements.condition.value = 'all';
+    renderMarketplace();
   }
 
   function renderHelp() {
     const helpPosts = openHelpPosts(state.help_posts);
     elements.helpList.innerHTML = helpPosts.map(helpCard).join('');
-    toggleEmpty(helpPosts.length === 0);
+    if (helpPosts.length > 0) hideEmptyState();
+    else showEmptyState({ icon: '🚚', title: 'No open help requests', text: 'Need a hand moving something? Post a route and a cash offer.', action: { label: 'Post moving help', attribute: 'data-open-form="help"' } });
   }
+
+  const summaryTile = (icon, count, label) => `<div class="summary-tile"><span class="summary-icon" aria-hidden="true">${icon}</span><div><strong>${count}</strong><span>${label}</span></div></div>`;
 
   function renderMine() {
     const listings = postsOwnedBy(state.listings, state.user.id);
     const help = postsOwnedBy(state.help_posts, state.user.id);
     const sold = listings.filter(item => item.status === 'sold').length;
-    elements.summary.innerHTML = `<div><strong>${listings.length}</strong><span>Listings</span></div><div><strong>${sold}</strong><span>Sold</span></div><div><strong>${help.length}</strong><span>Help posts</span></div>`;
-    elements.myListings.innerHTML = listings.map(myListingRow).join('') || '<p>No listings yet.</p>';
-    elements.myHelp.innerHTML = help.map(myHelpRow).join('') || '<p>No help posts yet.</p>';
-    toggleEmpty(false);
+    elements.summary.innerHTML = summaryTile('🏷️', listings.length, 'Listings') + summaryTile('✅', sold, 'Sold') + summaryTile('🚚', help.length, 'Help posts');
+    elements.myListings.innerHTML = listings.map(myListingRow).join('') || emptyListHtml('You have not listed anything yet.', 'listing', 'List an item');
+    elements.myHelp.innerHTML = help.map(myHelpRow).join('') || emptyListHtml('You have not asked for help yet.', 'help', 'Post moving help');
+    hideEmptyState();
   }
 
   function conversationRow(conversation) {
     const active = conversation.id === state.activeConversationId ? ' active' : '';
     return `<button class="post-row conversation-row${active}" data-conversation="${escapeHtml(conversation.id)}">
-      <strong>${escapeHtml(conversation.post_title)}</strong>
-      <p class="meta">With ${escapeHtml(conversation.other_user?.name)}</p>
-      <p class="meta">${escapeHtml(lastMessagePreview(conversation))}</p>
+      ${avatar(conversation.other_user)}
+      <span class="conversation-text">
+        <strong>${escapeHtml(conversation.post_title)}</strong>
+        <span class="meta">With ${escapeHtml(conversation.other_user?.name)}</span>
+        <span class="meta preview">${escapeHtml(lastMessagePreview(conversation))}</span>
+      </span>
     </button>`;
   }
 
@@ -168,7 +263,7 @@ import { canRespondToPost, fillPostForm, filterListings, lastMessagePreview, mes
     const conversation = state.conversations.find(item => item.id === state.activeConversationId);
     elements.conversationPanel.hidden = !conversation;
     if (!conversation) return;
-    elements.conversationHeading.innerHTML = `<h2>${escapeHtml(conversation.post_title)}</h2><p class="meta">With ${escapeHtml(conversation.other_user?.name)}</p>${verifiedBadge(conversation.other_user)}`;
+    elements.conversationHeading.innerHTML = `<h2>${escapeHtml(conversation.post_title)}</h2>${personLine(conversation.other_user, 'Chatting with')}`;
     elements.messageList.innerHTML = conversation.messages.map(message => messageBubble(message, conversation)).join('');
     elements.messageList.scrollTop = elements.messageList.scrollHeight;
     if (elements.locationsForm.contains(document.activeElement)) return;
@@ -177,16 +272,17 @@ import { canRespondToPost, fillPostForm, filterListings, lastMessagePreview, mes
   }
 
   function renderMessages() {
-    elements.conversationList.innerHTML = state.conversations.map(conversationRow).join('') || '<p>No conversations yet. Respond to a listing or help post to start one.</p>';
+    elements.conversationList.innerHTML = state.conversations.map(conversationRow).join('')
+      || '<div class="empty-inline"><p>💬 No conversations yet. Respond to a listing or help post to start one.</p></div>';
     renderActiveConversation();
-    toggleEmpty(false);
+    hideEmptyState();
   }
 
   function renderProfile() {
     const form = elements.profileForm;
-    elements.profileStatus.innerHTML = `<p class="meta">${escapeHtml(state.user.email)}</p>${verifiedBadge(state.user)}`;
+    elements.profileStatus.innerHTML = `<div class="profile-header">${avatar(state.user)}<div><strong>${escapeHtml(state.user.name)}</strong><p class="meta">${escapeHtml(state.user.email)}</p></div>${verifiedBadge(state.user)}</div>`;
     ['name', 'residence', 'bio'].forEach(field => { form.elements[field].value = state.user[field]; });
-    toggleEmpty(false);
+    hideEmptyState();
   }
 
   function renderAccount() {
@@ -208,18 +304,11 @@ import { canRespondToPost, fillPostForm, filterListings, lastMessagePreview, mes
     state.view = view;
     $$('.view-panel').forEach(panel => panel.hidden = panel.id !== `${view}-view`);
     $$('.nav-button').forEach(button => button.classList.toggle('active', button.dataset.view === view));
-    const copy = {
-      marketplace: ['Items for sale', 'Buy used items from students nearby.'],
-      help: ['Moving and delivery help', 'Post a route and cash offer for another student.'],
-      mine: ['My posts', 'Edit, remove, or mark your listings as sold.'],
-      messages: ['Messages', 'Chat with buyers, sellers, and movers, and agree on locations.'],
-      profile: ['My profile', 'Other students see your name, residence, bio, and verification status.']
-    }[view];
-    elements.title.textContent = copy[0]; elements.description.textContent = copy[1];
+    const heading = VIEW_HEADINGS[view];
+    elements.pageIcon.textContent = heading.icon;
+    elements.title.textContent = heading.title; elements.description.textContent = heading.description;
     renderAll();
   }
-
-  function toggleEmpty(show) { elements.empty.hidden = !show; }
 
   function openForm(type, item = null) {
     if (!state.user) { openAuth(); return; }
@@ -233,12 +322,44 @@ import { canRespondToPost, fillPostForm, filterListings, lastMessagePreview, mes
       $('#listing-submit').textContent = item ? 'Save changes' : 'Publish listing';
     } else {
       $('#help-submit').textContent = item ? 'Save changes' : 'Post request';
-      if (!item) form.elements.date.min = new Date().toISOString().slice(0, 10);
+      updateScheduleLimits();
     }
+    if (listing) toggleCategoryDetail();
     elements.dialog.showModal();
   }
 
   function closeDialog() { elements.dialog.close(); }
+
+  // Add a red asterisk after the label text of every required field.
+  function markRequiredFields() {
+    $$('.post-form label').forEach(label => {
+      if (!label.querySelector('[required]') || label.querySelector('.required-mark')) return;
+      const text = label.firstChild;
+      const wrapper = document.createElement('span');
+      const mark = document.createElement('span');
+      mark.className = 'required-mark'; mark.setAttribute('aria-hidden', 'true'); mark.textContent = '*';
+      text.replaceWith(wrapper); wrapper.append(text, mark);
+    });
+  }
+
+  // Show a free-text category box only when "Other" is chosen, and require it then.
+  function toggleCategoryDetail() {
+    const isOther = elements.listingForm.elements.category.value === 'Other';
+    const input = elements.listingForm.elements.category_detail;
+    elements.categoryDetailField.hidden = !isOther;
+    input.required = isOther;
+    if (!isOther) input.value = '';
+  }
+
+  // Block past dates, and past times when the chosen date is today.
+  function updateScheduleLimits() {
+    const { date, time } = elements.helpForm.elements;
+    const now = new Date();
+    const today = localDateString(now);
+    date.min = today;
+    time.min = date.value === today ? localTimeString(now) : '';
+    time.setCustomValidity(isPastSchedule(date.value, time.value, now) ? 'Choose a time later than now.' : '');
+  }
 
   function setAuthMode(mode) {
     const registering = mode === 'register';
@@ -292,15 +413,15 @@ import { canRespondToPost, fillPostForm, filterListings, lastMessagePreview, mes
 
   function openListingDetails(item) {
     const seller = item.owner;
-    const photos = (item.photos?.length ? item.photos : ['assets/mini-fridge.svg'])
+    const photos = (item.photos?.length ? item.photos : [DEFAULT_PHOTO])
       .map(photo => `<img src="${escapeHtml(safePhoto(photo))}" alt="${escapeHtml(item.name)}">`).join('');
     elements.detailTitle.textContent = item.name;
     elements.detailBody.innerHTML = `<div class="detail-photos">${photos}</div>
-      <div class="card-line"><div><span class="badge">${escapeHtml(item.category)}</span><span class="badge">${escapeHtml(item.condition)}</span>${item.status === 'sold' ? '<span class="badge sold">Sold</span>' : ''}</div><span class="price">${money(item.price)}</span></div>
+      <div class="card-line"><div class="badges">${categoryBadge(item)}<span class="badge condition">${escapeHtml(item.condition)}</span>${statusBadge(item.status)}</div><span class="price">${money(item.price)}</span></div>
       <p class="detail-description">${escapeHtml(item.description)}</p>
-      <p class="meta">Pickup: ${escapeHtml(item.location)}</p>
-      <div class="seller-card"><strong>${escapeHtml(seller?.name)}</strong> ${verifiedBadge(seller)}
-        ${seller?.residence ? `<p class="meta">Lives at ${escapeHtml(seller.residence)}</p>` : ''}
+      <p class="location">${iconLabel('📍', `Pickup at ${item.location}`)}</p>
+      <div class="seller-card">${personLine(seller, 'Seller')}
+        ${seller?.residence ? `<p class="meta">🏠 Lives at ${escapeHtml(seller.residence)}</p>` : ''}
         ${seller?.bio ? `<p>${escapeHtml(seller.bio)}</p>` : ''}
       </div>
       ${canRespondToPost(item, state.user) ? `<div class="form-actions"><button class="button primary" data-action="respond" data-resource="listings" data-id="${escapeHtml(item.id)}">Message seller</button></div>` : ''}`;
@@ -381,6 +502,7 @@ import { canRespondToPost, fillPostForm, filterListings, lastMessagePreview, mes
   async function submitListing(event) {
     event.preventDefault();
     const data = formObject(elements.listingForm); delete data.id; delete data.photos;
+    if (data.category !== 'Other') delete data.category_detail;
     data.price = Number(data.price); data.photos = state.photos;
     const id = elements.listingForm.elements.id.value;
     try {
@@ -392,6 +514,9 @@ import { canRespondToPost, fillPostForm, filterListings, lastMessagePreview, mes
 
   async function submitHelp(event) {
     event.preventDefault();
+    // Time keeps moving while the form is open, so check again right before saving.
+    updateScheduleLimits();
+    if (!elements.helpForm.reportValidity()) return;
     const data = formObject(elements.helpForm); const id = data.id; delete data.id; data.offer = Number(data.offer);
     try {
       const saved = await request('help', { method: id ? 'PUT' : 'POST', id, data });
@@ -457,6 +582,7 @@ import { canRespondToPost, fillPostForm, filterListings, lastMessagePreview, mes
     const conversation = event.target.closest('[data-conversation]');
     if (conversation) { state.activeConversationId = conversation.dataset.conversation; renderMessages(); }
     const action = event.target.closest('[data-action]'); if (action) handlePostAction(action);
+    if (event.target.closest('[data-clear-filters]')) clearFilters();
     const removePhoto = event.target.closest('[data-remove-photo]');
     if (removePhoto) { state.photos.splice(Number(removePhoto.dataset.removePhoto), 1); renderPhotoPreview(); }
   });
@@ -466,6 +592,8 @@ import { canRespondToPost, fillPostForm, filterListings, lastMessagePreview, mes
   elements.photoInput.addEventListener('change', event => readPhotos(event.target.files));
   elements.listingForm.addEventListener('submit', submitListing);
   elements.helpForm.addEventListener('submit', submitHelp);
+  elements.listingForm.elements.category.addEventListener('change', toggleCategoryDetail);
+  ['date', 'time'].forEach(field => elements.helpForm.elements[field].addEventListener('input', updateScheduleLimits));
   $('#confirm-cancel').addEventListener('click', () => { state.pendingDelete = null; elements.confirmOverlay.hidden = true; });
   $('#confirm-delete').addEventListener('click', confirmDelete);
   elements.loginForm.addEventListener('submit', submitLogin);
@@ -479,5 +607,6 @@ import { canRespondToPost, fillPostForm, filterListings, lastMessagePreview, mes
   $$('dialog').forEach(dialog => dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); }));
   setInterval(refreshConversations, CONVERSATION_REFRESH_MS);
 
+  markRequiredFields();
   loadData().catch(error => showToast(error.message, true));
 })();

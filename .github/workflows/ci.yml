@@ -36,7 +36,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: json
+          extensions: json, pdo_sqlite
           coverage: none
 
       - name: Check JavaScript and unit tests
@@ -48,8 +48,7 @@ jobs:
       - name: Run API integration tests
         shell: bash
         run: |
-          cp data/store.json "$RUNNER_TEMP/store.json"
-          MARKETPLACE_DATA_FILE="$RUNNER_TEMP/store.json" php -S 127.0.0.1:8080 -t . > "$RUNNER_TEMP/php-server.log" 2>&1 &
+          MARKETPLACE_DATABASE="$RUNNER_TEMP/marketplace.sqlite" php -S 127.0.0.1:8080 -t . > "$RUNNER_TEMP/php-server.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
 

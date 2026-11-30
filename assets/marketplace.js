@@ -2,7 +2,7 @@
 export function filterListings(listings, { query = '', category = 'all', condition = 'all' } = {}) {
   const search = query.trim().toLowerCase();
   return listings.filter(item => {
-    const matchesText = !search || `${item.name} ${item.description} ${item.location} ${item.category}`.toLowerCase().includes(search);
+    const matchesText = !search || `${item.name} ${item.description} ${item.location} ${item.category} ${item.category_detail ?? ''}`.toLowerCase().includes(search);
     return matchesText && (category === 'all' || item.category === category) && (condition === 'all' || item.condition === condition);
   });
 }
@@ -44,4 +44,28 @@ export function fillPostForm(form, post = null) {
   Object.entries(post).forEach(([field, value]) => {
     if (form.elements[field] && field !== 'photos') form.elements[field].value = value;
   });
+}
+
+// Listings filed under "Other" show the seller's own category name when they typed one.
+export function categoryLabel(listing) {
+  const detail = String(listing.category_detail ?? '').trim();
+  return listing.category === 'Other' && detail ? detail : listing.category;
+}
+
+const pad = value => String(value).padStart(2, '0');
+
+// Use the browser's local clock; toISOString() is UTC and can be a day ahead in the evening.
+export function localDateString(now = new Date()) {
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+export function localTimeString(now = new Date()) {
+  return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
+
+// A schedule is in the past when its date is before today, or it is today and the time has already passed.
+// Both values are zero-padded (YYYY-MM-DD and HH:MM), so plain string comparison orders them correctly.
+export function isPastSchedule(date, time, now = new Date()) {
+  if (!date || !time) return false;
+  return `${date}T${time}` < `${localDateString(now)}T${localTimeString(now)}`;
 }
