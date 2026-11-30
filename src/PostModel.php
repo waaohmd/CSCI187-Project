@@ -7,6 +7,8 @@ require_once __DIR__ . '/Domain.php';
 require_once __DIR__ . '/Store.php';
 
 use CampusMarketplace\Domain\NotFoundError;
+use CampusMarketplace\Domain\ConflictError;
+use CampusMarketplace\Domain\ValidationError;
 use PDO;
 use function CampusMarketplace\Domain\assertPostOwned;
 use function CampusMarketplace\Domain\publicUser;
@@ -59,16 +61,59 @@ function photosByListing(PDO $database, array $listingIds): array
     return $photos;
 }
 
-/** Add the photos array to listings. Help posts have no photos. */
+/** Add photos to listings and help posts. */
 function withPhotos(PDO $database, string $resource, array $posts): array
 {
-    if ($resource !== 'listings') {
-        return $posts;
+    if ($resource === 'help') {
+        return array_map(function (array $post) use ($database): array {
+            $row = fetchOne($database, 'SELECT photo FROM help_post_photos WHERE help_post_id = ?', [$post['id']]);
+            return [...$post, 'photos' => $row === null ? [] : [$row['photo']]];
+        }, $posts);
     }
 
     $photos = photosByListing($database, array_column($posts, 'id'));
 
     return array_map(fn (array $post) => [...$post, 'photos' => $photos[$post['id']] ?? []], $posts);
+}
+
+function withMapPoints(PDO $database, string $resource, array $posts): array
+{
+    foreach ($posts as &$post) {
+        $post['map_points'] = fetchOne($database, 'SELECT pickup_lat, pickup_lng, dropoff_lat, dropoff_lng FROM post_map_points WHERE post_id = ? AND post_type = ?', [$post['id'], $resource]);
+    }
+    return $posts;
+}
+
+function validatedMapPoints(mixed $points, string $resource): ?array
+{
+    if ($points === null) return null;
+    if (!is_array($points)) throw new ValidationError('map_points', 'Choose valid map pins.');
+    $result = [];
+    foreach (['pickup_lat' => 90, 'pickup_lng' => 180, 'dropoff_lat' => 90, 'dropoff_lng' => 180] as $field => $limit) {
+        $raw = $points[$field] ?? null;
+        if ($raw === null || $raw === '') { $result[$field] = null; continue; }
+        $value = filter_var($raw, FILTER_VALIDATE_FLOAT);
+        if ($value === false || !is_finite((float) $value) || abs((float) $value) > $limit) {
+            throw new ValidationError('map_points', 'Choose valid map coordinates.');
+        }
+        $result[$field] = (float) $value;
+    }
+    if ($result['pickup_lat'] === null || $result['pickup_lng'] === null ||
+        (($result['dropoff_lat'] === null) !== ($result['dropoff_lng'] === null)) ||
+        ($resource === 'help' && $result['dropoff_lat'] === null)) {
+        throw new ValidationError('map_points', 'Choose the pickup and, for moving help, the drop-off pin.');
+    }
+    if ($resource === 'listings') {
+        $result['dropoff_lat'] = null;
+        $result['dropoff_lng'] = null;
+    }
+    return $result;
+}
+
+function saveMapPoints(PDO $database, string $resource, string $postId, ?array $points): void
+{
+    execute($database, 'DELETE FROM post_map_points WHERE post_id = ? AND post_type = ?', [$postId, $resource]);
+    if ($points !== null) insertRow($database, 'post_map_points', ['post_id' => $postId, 'post_type' => $resource, ...$points]);
 }
 
 function saveListingPhotos(PDO $database, string $listingId, array $photos): void
@@ -77,6 +122,12 @@ function saveListingPhotos(PDO $database, string $listingId, array $photos): voi
     foreach (array_values($photos) as $position => $photo) {
         insertRow($database, 'listing_photos', ['listing_id' => $listingId, 'position' => $position, 'photo' => $photo]);
     }
+}
+
+function saveHelpPhoto(PDO $database, string $postId, array $photos): void
+{
+    execute($database, 'DELETE FROM help_post_photos WHERE help_post_id = ?', [$postId]);
+    if ($photos !== []) insertRow($database, 'help_post_photos', ['help_post_id' => $postId, 'photo' => $photos[0]]);
 }
 
 /** Add each post's owner as a public profile, without the owner's email. */
@@ -89,7 +140,7 @@ function withOwners(PDO $database, array $posts): array
 
     $placeholders = implode(', ', array_fill(0, count($ownerIds), '?'));
     $owners = [];
-    foreach (fetchAll($database, "SELECT * FROM users WHERE id IN ($placeholders)", $ownerIds) as $user) {
+    foreach (fetchAll($database, "SELECT users.*, EXISTS (SELECT 1 FROM google_identities WHERE google_identities.user_id = users.id) AS google_verified, COALESCE((SELECT image FROM user_avatars WHERE user_avatars.user_id = users.id), '') AS avatar FROM users WHERE id IN ($placeholders)", $ownerIds) as $user) {
         $owners[$user['id']] = publicUser($user);
     }
 
@@ -101,7 +152,7 @@ function findPost(PDO $database, string $resource, string $postId): ?array
     $table = RESOURCE_TABLES[$resource];
     $post = fetchOne($database, "SELECT * FROM $table WHERE id = ?", [$postId]);
 
-    return $post === null ? null : withPhotos($database, $resource, [$post])[0];
+    return $post === null ? null : withMapPoints($database, $resource, withPhotos($database, $resource, [$post]))[0];
 }
 
 function postView(PDO $database, string $resource, string $postId): array
@@ -135,16 +186,17 @@ function listPosts(string $databaseFile, string $resource): array
     $table = RESOURCE_TABLES[$resource];
     $posts = fetchAll($database, "SELECT * FROM $table ORDER BY created_at DESC, rowid DESC");
 
-    return withOwners($database, withPhotos($database, $resource, $posts));
+    return withOwners($database, withMapPoints($database, $resource, withPhotos($database, $resource, $posts)));
 }
 
 function createPost(string $databaseFile, string $resource, string $userId, array $data): array
 {
     $database = openDatabase($databaseFile);
     $post = validatedPost($resource, $data);
+    $mapPoints = validatedMapPoints($data['map_points'] ?? null, $resource);
     $postId = newId(RESOURCE_ID_PREFIXES[$resource]);
 
-    inTransaction($database, function () use ($database, $resource, $post, $postId, $userId) {
+    inTransaction($database, function () use ($database, $resource, $post, $postId, $userId, $mapPoints) {
         insertRow($database, RESOURCE_TABLES[$resource], [
             'id' => $postId,
             'owner_id' => $userId,
@@ -153,7 +205,10 @@ function createPost(string $databaseFile, string $resource, string $userId, arra
         ]);
         if ($resource === 'listings') {
             saveListingPhotos($database, $postId, $post['photos']);
+        } else {
+            saveHelpPhoto($database, $postId, $post['photos']);
         }
+        saveMapPoints($database, $resource, $postId, $mapPoints);
     });
 
     return postView($database, $resource, $postId);
@@ -164,12 +219,21 @@ function updatePost(string $databaseFile, string $resource, string $userId, stri
     $database = openDatabase($databaseFile);
     $existingPost = ownedPost($database, $resource, $postId, $userId, 'Post not found.');
     $post = validatedPost($resource, $data, $existingPost);
+    $hasMapPoints = array_key_exists('map_points', $data);
+    $mapPoints = $hasMapPoints ? validatedMapPoints($data['map_points'], $resource) : ($existingPost['map_points'] ?? null);
+    if (!$hasMapPoints && (($resource === 'listings' && $post['location'] !== $existingPost['location']) ||
+        ($resource === 'help' && ($post['from_location'] !== $existingPost['from_location'] || $post['to_location'] !== $existingPost['to_location'])))) {
+        $mapPoints = null;
+    }
 
-    inTransaction($database, function () use ($database, $resource, $post, $postId) {
+    inTransaction($database, function () use ($database, $resource, $post, $postId, $mapPoints) {
         updateRow($database, RESOURCE_TABLES[$resource], $postId, [...postColumns($post), 'updated_at' => timestamp()]);
         if ($resource === 'listings') {
             saveListingPhotos($database, $postId, $post['photos']);
+        } else {
+            saveHelpPhoto($database, $postId, $post['photos']);
         }
+        saveMapPoints($database, $resource, $postId, $mapPoints);
     });
 
     return postView($database, $resource, $postId);
@@ -186,7 +250,13 @@ function setPostStatus(string $databaseFile, string $resource, string $userId, s
 
 function sellListing(string $databaseFile, string $userId, string $listingId): array
 {
-    return setPostStatus($databaseFile, 'listings', $userId, $listingId, 'sold', 'Listing not found.');
+    $database = openDatabase($databaseFile);
+    ownedPost($database, 'listings', $listingId, $userId, 'Listing not found.');
+    $changed = execute($database, "UPDATE listings SET status = 'sold', updated_at = ? WHERE id = ? AND status = 'available'", [timestamp(), $listingId]);
+    if ($changed !== 1) {
+        throw new ConflictError('This listing is already sold.');
+    }
+    return postView($database, 'listings', $listingId);
 }
 
 function closeHelpPost(string $databaseFile, string $userId, string $helpPostId): array
@@ -199,7 +269,10 @@ function removePost(string $databaseFile, string $resource, string $userId, stri
     $database = openDatabase($databaseFile);
     $post = ownedPost($database, $resource, $postId, $userId, 'Post not found.');
     // Photos are removed by ON DELETE CASCADE; conversations keep their post_title (ON DELETE SET NULL).
-    execute($database, 'DELETE FROM ' . RESOURCE_TABLES[$resource] . ' WHERE id = ?', [$postId]);
+    inTransaction($database, function () use ($database, $resource, $postId): void {
+        saveMapPoints($database, $resource, $postId, null);
+        execute($database, 'DELETE FROM ' . RESOURCE_TABLES[$resource] . ' WHERE id = ?', [$postId]);
+    });
 
     return $post;
 }

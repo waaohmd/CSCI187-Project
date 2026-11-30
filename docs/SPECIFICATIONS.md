@@ -35,7 +35,7 @@ See the [CRC diagram](CRC_DIAGRAM.png) for the classes and the [ER diagram](ER_D
    - `date` uses the format `YYYY-MM-DD`. The form does not allow a date before today.
    - `time` uses the format `HH:MM`. When the date is today, the form does not allow a time earlier than the current time (for example, at 1:30 PM it rejects 10:00 AM today). The form checks this again when the user submits.
    - `details` is 1–600 characters.
-7. The **My posts** page displays the user's listings and help posts, plus counts of listings, sold listings, and help posts.
+7. The **My posts** page displays the user's available listings and help posts, plus separate counts of available listings, sold listings, and help posts. The profile displays current listings and sold history.
 8. When the user clicks **Edit** on their post, the system opens the form filled with the post's current values. When the user clicks **Save changes**, the system validates and saves the post using the same rules as creating it.
 9. When the user clicks **Mark sold** on an available listing, the system sets its status to `sold` and hides the **Mark sold** button.
 10. When the user clicks **Mark closed** on an open help post, the system sets its status to `closed`, removes it from the Moving help page, keeps it in **My posts**, and hides the **Mark closed** button.
@@ -50,7 +50,7 @@ See the [CRC diagram](CRC_DIAGRAM.png) for the classes and the [ER diagram](ER_D
 4. When the user types in **Search**, the system shows only listings whose name, description, pickup location, category, or custom category name contains the text, ignoring case.
 5. When the user selects a **Category** or **Condition** filter, the system shows only listings that match every selected filter.
 6. When no listing matches the search or filters, the system shows "No items match your search" and a **Clear filters** button that resets them. When there are no listings at all, it shows "No items for sale yet" and a **List an item** button.
-7. The system keeps sold listings visible with a **Sold** badge.
+7. The system hides sold listings from the marketplace and displays them in the seller's profile history.
 8. When the user clicks **View details**, the system shows the listing's photos, description, price, category, condition, pickup location, and the seller's name, verification, residence, and bio.
 9. When a buyer clicks **Message seller**, the system asks for a message and an optional drop-off location, then starts a conversation with the seller.
 10. The Moving help page displays every open help post's title, type, route, details, date and time, poster, poster verification, and cash offer. When there are no open help posts, it shows "No open help requests" and a **Post moving help** button.
@@ -68,17 +68,23 @@ See the [CRC diagram](CRC_DIAGRAM.png) for the classes and the [ER diagram](ER_D
 6. When either participant clicks **Save locations**, the system updates both locations for both participants.
 7. When a user tries to read or change a conversation they are not part of, the API rejects the request with status `403`.
 
+## Map locations
+
+- Pickup and drop-off remain text inputs. The detail map displays straight-line distance without pins when both coordinates are available.
+- Only the post owner can edit the post or update a conversation's locations. Bundled campus sample names use approximate building coordinates; other written locations need coordinates before distance is available.
+- The API accepts optional `map_points` containing `pickup_lat`, `pickup_lng`, `dropoff_lat`, and `dropoff_lng`. It rejects malformed, out-of-range, or incomplete coordinate pairs.
+
 ## Specifications for authentication [13–15]
 
-1. When the user clicks **Create an account**, the system asks for a name, an `@scu.edu` email, and a password of 8–72 characters. The system rejects any other email domain and any email that already has an account.
-2. When the user clicks **Sign in**, the system checks their email and password and starts a session. A failed attempt shows "Email or password is incorrect." without saying which field failed.
+1. When the user selects **Continue with Google**, the app opens a sign-in window, prompts them to choose an account, and requests a Google authorization code with state and PKCE. Signing out of the marketplace does not sign the user out of Google.
+2. The server exchanges the code with Google, fetches the Google profile, and starts a session only for an email-verified SCU Workspace account. Existing email-only accounts are not linked automatically.
 3. When the user clicks **Sign out**, the system ends the session and opens the Marketplace page.
 4. Creating or changing posts, responding, messaging, and opening **My posts**, **Messages**, or **Profile** require a signed-in user. The API rejects signed-out requests with status `401`.
 5. The **Profile** page lets the user change their name (1–80 characters), residence (up to 100 characters), and bio (up to 300 characters). The email cannot change.
-6. The system shows **Verified SCU student** for any account with an `@scu.edu` email, and **Not verified** otherwise, on listings, listing details, help posts, conversations, and the user's profile.
-7. Public profiles include `id`, `name`, `residence`, `bio`, and `verified`. They never include the email or password hash.
+6. The interface does not show verification badges. Google sign-in requires a verified SCU Workspace account.
+7. Public profiles include `id`, `name`, `residence`, `bio`, and an optional avatar. They never include the email or password hash. Profiles display the user's current and sold listings.
 
-**Known limit:** The MVP confirms the email domain, not ownership of the mailbox. Confirming ownership requires a mail service or SCU single sign-on, which [REQUIREMENTS.md](REQUIREMENTS.md) lists as future work.
+**Known limit:** Google sign-in requires a configured OAuth client and an SCU test account. Legacy password accounts require a separate migration process.
 
 ## API reference
 
@@ -87,8 +93,8 @@ All requests go to `api.php`. Set `resource` to `auth`, `profile`, `listings`, `
 | Method | Query | Body | Sign-in | Result |
 | --- | --- | --- | --- | --- |
 | `GET` | `resource=auth` | none | No | `200` with the signed-in account, or `null` |
-| `POST` | `resource=auth&action=register` | `name`, `email`, `password` | No | `201` with the account, signed in |
-| `POST` | `resource=auth&action=login` | `email`, `password` | No | `200` with the account, signed in |
+| `POST` | `resource=auth&action=register` | any | No | `403`; use Google sign-in |
+| `POST` | `resource=auth&action=login` | any | No | `403`; use Google sign-in |
 | `POST` | `resource=auth&action=logout` | none | No | `200` with `null` |
 | `GET` | `resource=profile&id=…` | none | No | `200` with a public profile |
 | `PUT` | `resource=profile` | `name`, `residence`, `bio` | Yes | `200` with the updated account |

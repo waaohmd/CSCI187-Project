@@ -67,7 +67,7 @@ $publicUser = publicUser([
     'residence' => 'West Hall',
     'bio' => 'Hello',
 ]);
-checkSame(true, $publicUser['verified'], 'A public profile should show verification');
+checkSame(false, $publicUser['verified'], 'An email alone should not imply verification');
 check(!array_key_exists('email', $publicUser), 'A public profile should hide the email');
 check(!array_key_exists('password_hash', $publicUser), 'A public profile should hide the password hash');
 

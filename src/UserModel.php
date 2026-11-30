@@ -15,8 +15,11 @@ use function CampusMarketplace\Domain\normalizedEmail;
 use function CampusMarketplace\Domain\publicUser;
 use function CampusMarketplace\Domain\validateProfile;
 use function CampusMarketplace\Domain\validateRegistration;
+use function CampusMarketplace\Domain\validateImage;
+use function CampusMarketplace\Persistence\execute;
 use function CampusMarketplace\Persistence\fetchOne;
 use function CampusMarketplace\Persistence\insertRow;
+use function CampusMarketplace\Persistence\inTransaction;
 use function CampusMarketplace\Persistence\isUniqueViolation;
 use function CampusMarketplace\Persistence\newId;
 use function CampusMarketplace\Persistence\openDatabase;
@@ -30,7 +33,7 @@ function accountView(array $user): array
 
 function findUser(PDO $database, string $userId): ?array
 {
-    return fetchOne($database, 'SELECT * FROM users WHERE id = ?', [$userId]);
+    return fetchOne($database, 'SELECT users.*, EXISTS (SELECT 1 FROM google_identities WHERE google_identities.user_id = users.id) AS google_verified, COALESCE((SELECT image FROM user_avatars WHERE user_avatars.user_id = users.id), \'\') AS avatar FROM users WHERE id = ?', [$userId]);
 }
 
 function findUserByEmail(PDO $database, string $email): ?array
@@ -100,7 +103,14 @@ function updateProfile(string $databaseFile, string $userId, array $data): array
         throw new NotFoundError('User not found.');
     }
 
-    updateRow($database, 'users', $userId, [...validateProfile($data), 'updated_at' => timestamp()]);
+    $profile = validateProfile($data);
+    $avatar = isset($data['avatar']) && $data['avatar'] !== '' ? validateImage((string) $data['avatar'], 'avatar') : null;
+    inTransaction($database, function () use ($database, $userId, $profile, $avatar): void {
+        updateRow($database, 'users', $userId, [...$profile, 'updated_at' => timestamp()]);
+        if ($avatar !== null) {
+            execute($database, 'INSERT INTO user_avatars (user_id, image) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET image = excluded.image', [$userId, $avatar]);
+        }
+    });
 
     return accountView(findUser($database, $userId));
 }

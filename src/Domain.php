@@ -6,6 +6,7 @@ namespace CampusMarketplace\Domain;
 use RuntimeException;
 
 const MAX_PHOTOS = 4;
+const MIN_IMAGE_DIMENSION = 200;
 const SCU_EMAIL_SUFFIX = '@scu.edu';
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 72;
@@ -91,9 +92,28 @@ function validatedPhotos(array $data): array
         if (!$isSupportedPhoto) {
             throw new ValidationError('photos', 'A photo is invalid or too large.');
         }
+        if (str_starts_with($photo, 'data:')) {
+            validateImage($photo, 'photos');
+        }
     }
 
     return array_values($photos);
+}
+
+function validateImage(string $image, string $field): string
+{
+    if (strlen($image) > 1_500_000 || !preg_match('#^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$#', $image, $matches)) {
+        throw new ValidationError($field, 'Use a JPEG, PNG, or WebP image up to 1 MB.');
+    }
+    $bytes = base64_decode($matches[2], true);
+    $info = $bytes === false ? false : @getimagesizefromstring($bytes);
+    if ($info === false || ($info['mime'] ?? '') !== 'image/' . $matches[1] || strlen($bytes) > 1024 * 1024) {
+        throw new ValidationError($field, 'The image is invalid or too large.');
+    }
+    if ($info[0] < MIN_IMAGE_DIMENSION || $info[1] < MIN_IMAGE_DIMENSION) {
+        throw new ValidationError($field, 'Images must be at least 200 × 200 pixels.');
+    }
+    return $image;
 }
 
 function validateListing(array $data, ?array $existingListing = null): array
@@ -133,6 +153,7 @@ function validateHelpPost(array $data, ?array $existingHelpPost = null): array
 
     return [
         'title' => requiredText($data, 'title', 100, 'Title'),
+        'photos' => array_key_exists('photos', $data) ? validatedHelpPhotos($data) : ($existingHelpPost['photos'] ?? []),
         'type' => allowedValue($data, 'type', HELP_TYPES, 'Help type'),
         'from_location' => requiredText($data, 'from_location', 120, 'From location'),
         'to_location' => requiredText($data, 'to_location', 120, 'To location'),
@@ -142,6 +163,15 @@ function validateHelpPost(array $data, ?array $existingHelpPost = null): array
         'details' => requiredText($data, 'details', 600, 'Details'),
         'status' => $existingHelpPost['status'] ?? 'open',
     ];
+}
+
+function validatedHelpPhotos(array $data): array
+{
+    $photos = validatedPhotos($data);
+    if (count($photos) > 1) {
+        throw new ValidationError('photos', 'Add only one item photo.');
+    }
+    return $photos;
 }
 
 function isScuEmail(string $email): bool
@@ -199,7 +229,8 @@ function publicUser(array $user): array
         'name' => $user['name'],
         'residence' => $user['residence'] ?? '',
         'bio' => $user['bio'] ?? '',
-        'verified' => isScuEmail($user['email'] ?? ''),
+        'avatar' => $user['avatar'] ?? '',
+        'verified' => !empty($user['google_verified']),
     ];
 }
 

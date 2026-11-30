@@ -1,4 +1,5 @@
-import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSchedule, lastMessagePreview, localDateString, localTimeString, messageSenderName, openHelpPosts, postsOwnedBy, saveConversationInList, savePostInCollection } from './marketplace.js';
+import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSchedule, lastMessagePreview, localDateString, localTimeString, messageSenderName, openHelpPosts, postsOwnedBy, saveConversationInList, savePostInCollection, shouldSendMessageOnKey, splitSearchMatches } from './marketplace.js';
+import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './route-map.js';
 
 (() => {
   'use strict';
@@ -9,7 +10,10 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
   const state = { user: null, listings: [], help_posts: [], conversations: [], activeConversationId: '', pendingResponse: null, view: 'marketplace', photos: [], pendingDelete: null };
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-
+  const routeMaps = new WeakMap();
+  let helpPicker = null;
+  let helpPoints = { pickup: null, dropoff: null };
+  let helpPhotos = [];
   const elements = {
     title: $('#page-title'), description: $('#page-description'), pageIcon: $('#page-icon'), dialog: $('#post-dialog'),
     listingForm: $('#listing-form'), helpForm: $('#help-form'), formTitle: $('#form-title'),
@@ -18,14 +22,15 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
     search: $('#search'), category: $('#category-filter'), condition: $('#condition-filter'),
     photoInput: $('#item-photos'), photoPreview: $('#photo-preview'), toast: $('#toast'),
     confirmOverlay: $('#confirm-overlay'), authDialog: $('#auth-dialog'), authTitle: $('#auth-title'),
-    loginForm: $('#login-form'), registerForm: $('#register-form'), accountName: $('#account-name'),
+    accountName: $('#account-name'),
     signIn: $('#sign-in-button'), signOut: $('#sign-out-button'), detailDialog: $('#detail-dialog'),
     detailTitle: $('#detail-title'), detailBody: $('#detail-body'), respondDialog: $('#respond-dialog'),
     respondTitle: $('#respond-title'), respondForm: $('#respond-form'), respondDropoff: $('#respond-dropoff'),
     conversationList: $('#conversation-list'), conversationPanel: $('#conversation-panel'),
     conversationHeading: $('#conversation-heading'), locationsForm: $('#locations-form'),
     messageList: $('#message-list'), messageForm: $('#message-form'),
-    profileForm: $('#profile-form'), profileStatus: $('#profile-status'),
+    profileForm: $('#profile-form'), profileStatus: $('#profile-status'), profileListings: $('#profile-listings'),
+    profileDialog: $('#user-profile-dialog'), profileContent: $('#user-profile-content'),
     categoryDetailField: $('#category-detail-field')
   };
 
@@ -74,7 +79,6 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
   }
 
   const CATEGORY_ICONS = { Furniture: '🪑', Appliances: '🔌', Electronics: '💻', Clothing: '👕', 'School supplies': '📚', Other: '📦' };
-  const HELP_TYPE_ICONS = { Delivery: '📦', 'Moving & lifting': '💪', Hauling: '🛻', Driving: '🚗' };
   const STATUS_LABELS = { available: 'Available', sold: 'Sold', open: 'Open', closed: 'Closed' };
   const AVATAR_COLORS = ['#2457d6', '#d9480f', '#2b8a3e', '#7048e8', '#c2255c', '#0b7285'];
   const VIEW_HEADINGS = {
@@ -82,16 +86,13 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
     help: { icon: '🚚', title: 'Moving and delivery help', description: 'Post a route and cash offer, or earn money helping another student.' },
     mine: { icon: '🗂️', title: 'My posts', description: 'Edit, remove, or mark your listings as sold.' },
     messages: { icon: '💬', title: 'Messages', description: 'Chat with buyers, sellers, and movers, and agree on locations.' },
-    profile: { icon: '🙂', title: 'My profile', description: 'Other students see your name, residence, bio, and verification status.' }
+    profile: { icon: '🙂', title: 'My profile', description: 'Other students see your profile and listings.' }
   };
-
-  const verifiedBadge = user => user?.verified
-    ? '<span class="badge verified">✓ Verified SCU student</span>'
-    : '<span class="badge unverified">Not verified</span>';
 
   const cssSlug = value => String(value).toLowerCase().replace(/[^a-z]+/g, '-');
 
   const iconLabel = (icon, label) => `<span aria-hidden="true">${icon}</span> ${escapeHtml(label)}`;
+  const highlightSearch = value => splitSearchMatches(value, elements.search.value).map(part => part.match ? `<mark>${escapeHtml(part.text)}</mark>` : escapeHtml(part.text)).join('');
 
   const categoryBadge = listing => `<span class="badge category-${cssSlug(listing.category)}">${iconLabel(CATEGORY_ICONS[listing.category] ?? '📦', categoryLabel(listing))}</span>`;
 
@@ -105,9 +106,9 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
     return AVATAR_COLORS[hash % AVATAR_COLORS.length];
   }
 
-  const avatar = user => `<span class="avatar" style="background:${avatarColor(user?.id)}" aria-hidden="true">${escapeHtml(initials(user?.name))}</span>`;
+  const avatar = user => `<span class="avatar" style="background:${avatarColor(user?.id)}" aria-hidden="true">${user?.avatar ? `<img src="${escapeHtml(safePhoto(user.avatar))}" alt="">` : escapeHtml(initials(user?.name))}</span>`;
 
-  const personLine = (user, role) => `<div class="person">${avatar(user)}<div><span class="person-name">${escapeHtml(user?.name ?? 'Unknown student')}</span><span class="person-role">${escapeHtml(role)}</span></div>${verifiedBadge(user)}</div>`;
+  const personLine = (user, role) => `<div class="person"><button type="button" class="profile-link" data-profile-id="${escapeHtml(user?.id ?? '')}">${avatar(user)}<span><span class="person-name">${escapeHtml(user?.name ?? 'Unknown student')}</span><span class="person-role">${escapeHtml(role)}</span></span></button></div>`;
 
   function emptyStateHtml({ icon, title, text, action }) {
     const button = action ? `<button class="button primary" ${action.attribute}>${escapeHtml(action.label)}</button>` : '';
@@ -125,19 +126,18 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
 
   function listingCard(item) {
     const sold = item.status === 'sold';
-    return `<article class="item-card${sold ? ' is-sold' : ''}">
+    return `<article class="item-card${sold ? ' is-sold' : ''}" role="link" tabindex="0" data-detail-resource="listings" data-detail-id="${escapeHtml(item.id)}">
       <div class="item-media">
         <img class="item-photo" src="${escapeHtml(listingPhoto(item))}" alt="${escapeHtml(item.name)}">
         <span class="price-tag">${money(item.price)}</span>
         ${sold ? '<span class="sold-ribbon">Sold</span>' : ''}
       </div>
       <div class="item-body">
-        <h2>${escapeHtml(item.name)}</h2>
-        <div class="badges">${categoryBadge(item)}<span class="badge condition">${escapeHtml(item.condition)}</span></div>
-        <p class="description">${escapeHtml(item.description)}</p>
-        <p class="location">${iconLabel('📍', item.location)}</p>
+        <h2>${highlightSearch(item.name)}</h2>
+        <div class="badges"><span class="badge category-${cssSlug(item.category)}"><span aria-hidden="true">${CATEGORY_ICONS[item.category] ?? '📦'}</span> ${highlightSearch(categoryLabel(item))}</span><span class="badge condition">${escapeHtml(item.condition)}</span></div>
+        <p class="description">${highlightSearch(item.description)}</p>
+        <p class="location"><span aria-hidden="true">📍</span> ${highlightSearch(item.location)}</p>
         ${personLine(item.owner, 'Seller')}
-        <button class="button secondary card-button" data-action="details" data-resource="listings" data-id="${escapeHtml(item.id)}">View details</button>
       </div>
     </article>`;
   }
@@ -153,16 +153,16 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
     const respondButton = canRespondToPost(post, state.user)
       ? `<button class="button primary" data-action="respond" data-resource="help" data-id="${escapeHtml(post.id)}">Respond</button>`
       : '';
-    return `<article class="help-card">
+    return `<article class="help-card${post.photos?.[0] ? ' has-photo' : ''}" role="link" tabindex="0" data-detail-resource="help" data-detail-id="${escapeHtml(post.id)}">
       <div class="help-main">
         <div class="help-header">
-          <span class="type-icon" aria-hidden="true">${HELP_TYPE_ICONS[post.type] ?? '🚚'}</span>
           <div><h2>${escapeHtml(post.title)}</h2><span class="badge">${escapeHtml(post.type)}</span></div>
         </div>
         ${routeHtml(post.from_location, post.to_location)}
         <p class="help-details">${escapeHtml(post.details)}</p>
         ${personLine(post.owner, 'Posted by')}
       </div>
+      ${post.photos?.[0] ? `<img class="help-photo" src="${escapeHtml(safePhoto(post.photos[0]))}" alt="${escapeHtml(post.title)}">` : ''}
       <aside class="help-side">
         <span class="offer">${money(post.offer)}</span>
         <span class="offer-label">cash offer</span>
@@ -193,7 +193,6 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
 
   function myHelpRow(item) {
     return `<article class="post-row with-thumb">
-      <span class="row-thumb type-icon" aria-hidden="true">${HELP_TYPE_ICONS[item.type] ?? '🚚'}</span>
       <div class="row-body">
         <div class="card-line"><h3>${escapeHtml(item.title)}</h3><strong class="row-price">${money(item.offer)}</strong></div>
         <div class="badges">${statusBadge(item.status)}<span class="badge">${iconLabel('📅', dateTime(item.date, item.time))}</span></div>
@@ -232,9 +231,10 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
   const summaryTile = (icon, count, label) => `<div class="summary-tile"><span class="summary-icon" aria-hidden="true">${icon}</span><div><strong>${count}</strong><span>${label}</span></div></div>`;
 
   function renderMine() {
-    const listings = postsOwnedBy(state.listings, state.user.id);
+    const allListings = postsOwnedBy(state.listings, state.user.id);
+    const listings = allListings.filter(item => item.status !== 'sold');
     const help = postsOwnedBy(state.help_posts, state.user.id);
-    const sold = listings.filter(item => item.status === 'sold').length;
+    const sold = allListings.filter(item => item.status === 'sold').length;
     elements.summary.innerHTML = summaryTile('🏷️', listings.length, 'Listings') + summaryTile('✅', sold, 'Sold') + summaryTile('🚚', help.length, 'Help posts');
     elements.myListings.innerHTML = listings.map(myListingRow).join('') || emptyListHtml('You have not listed anything yet.', 'listing', 'List an item');
     elements.myHelp.innerHTML = help.map(myHelpRow).join('') || emptyListHtml('You have not asked for help yet.', 'help', 'Post moving help');
@@ -243,14 +243,14 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
 
   function conversationRow(conversation) {
     const active = conversation.id === state.activeConversationId ? ' active' : '';
-    return `<button class="post-row conversation-row${active}" data-conversation="${escapeHtml(conversation.id)}">
-      ${avatar(conversation.other_user)}
-      <span class="conversation-text">
+    return `<div class="post-row conversation-row${active}">
+      <button type="button" class="profile-link" data-profile-id="${escapeHtml(conversation.other_user?.id ?? '')}" aria-label="View ${escapeHtml(conversation.other_user?.name ?? 'student')} profile">${avatar(conversation.other_user)}</button>
+      <button type="button" class="conversation-open" data-conversation="${escapeHtml(conversation.id)}"><span class="conversation-text">
         <strong>${escapeHtml(conversation.post_title)}</strong>
-        <span class="meta">With ${escapeHtml(conversation.other_user?.name)}</span>
         <span class="meta preview">${escapeHtml(lastMessagePreview(conversation))}</span>
-      </span>
-    </button>`;
+      </span></button>
+      <button type="button" class="small-button" data-profile-id="${escapeHtml(conversation.other_user?.id ?? '')}">${escapeHtml(conversation.other_user?.name ?? 'Unknown student')}</button>
+    </div>`;
   }
 
   function messageBubble(message, conversation) {
@@ -269,6 +269,11 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
     if (elements.locationsForm.contains(document.activeElement)) return;
     elements.locationsForm.elements.pickup_location.value = conversation.pickup_location;
     elements.locationsForm.elements.dropoff_location.value = conversation.dropoff_location;
+    const isPostOwner = state.user?.id === conversation.owner_id;
+    elements.locationsForm.elements.pickup_location.readOnly = !isPostOwner;
+    elements.locationsForm.elements.dropoff_location.readOnly = !isPostOwner;
+    $('button[type="submit"]', elements.locationsForm).hidden = !isPostOwner;
+    $('#locations-owner-note').hidden = isPostOwner;
   }
 
   function renderMessages() {
@@ -280,9 +285,26 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
 
   function renderProfile() {
     const form = elements.profileForm;
-    elements.profileStatus.innerHTML = `<div class="profile-header">${avatar(state.user)}<div><strong>${escapeHtml(state.user.name)}</strong><p class="meta">${escapeHtml(state.user.email)}</p></div>${verifiedBadge(state.user)}</div>`;
+    elements.profileStatus.innerHTML = `<div class="profile-header">${avatar(state.user)}<div><strong>${escapeHtml(state.user.name)}</strong><p class="meta">${escapeHtml(state.user.email)}</p></div></div>`;
     ['name', 'residence', 'bio'].forEach(field => { form.elements[field].value = state.user[field]; });
+    elements.profileListings.innerHTML = profileListingsHtml(state.user.id);
     hideEmptyState();
+  }
+
+  function profileListingsHtml(userId) {
+    const listings = postsOwnedBy(state.listings, userId);
+    const rows = items => items.map(item => `<article class="post-row" role="link" tabindex="0" data-detail-resource="listings" data-detail-id="${escapeHtml(item.id)}"><strong>${escapeHtml(item.name)}</strong> · ${money(item.price)} ${statusBadge(item.status)}</article>`).join('') || '<p>None yet.</p>';
+    return `<h2>Current listings</h2>${rows(listings.filter(item => item.status !== 'sold'))}<h2>Sold history</h2>${rows(listings.filter(item => item.status === 'sold'))}`;
+  }
+
+  async function openUserProfile(userId) {
+    if (!userId) return;
+    try {
+      const user = await request('profile', { id: userId });
+      elements.profileContent.innerHTML = `${personLine(user, 'Student')}${user.residence ? `<p>${escapeHtml(user.residence)}</p>` : ''}${user.bio ? `<p>${escapeHtml(user.bio)}</p>` : ''}${profileListingsHtml(user.id)}`;
+      if (elements.detailDialog.open) elements.detailDialog.close();
+      if (!elements.profileDialog.open) elements.profileDialog.showModal();
+    } catch (error) { showToast(error.message, true); }
   }
 
   function renderAccount() {
@@ -321,11 +343,21 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
       state.photos = [...(item?.photos || [])]; renderPhotoPreview();
       $('#listing-submit').textContent = item ? 'Save changes' : 'Publish listing';
     } else {
+      helpPhotos = [...(item?.photos || [])];
+      renderHelpPhoto();
+      helpPicker?.destroy();
+      const points = item?.map_points ? pointsForPost(item, 'help') : { pickup: null, dropoff: null };
+      helpPoints = points;
       $('#help-submit').textContent = item ? 'Save changes' : 'Post request';
       updateScheduleLimits();
     }
     if (listing) toggleCategoryDetail();
     elements.dialog.showModal();
+    if (!listing) {
+      helpPicker = createRoutePicker($('#help-pin-map'), helpPoints, updateHelpPoints);
+      if (!helpPicker) $('#help-pin-status').textContent = 'The map could not load. Check your internet connection and reload the page.';
+      else requestAnimationFrame(() => helpPicker.refresh());
+    }
   }
 
   function closeDialog() { elements.dialog.close(); }
@@ -361,38 +393,25 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
     time.setCustomValidity(isPastSchedule(date.value, time.value, now) ? 'Choose a time later than now.' : '');
   }
 
-  function setAuthMode(mode) {
-    const registering = mode === 'register';
-    elements.loginForm.hidden = registering; elements.registerForm.hidden = !registering;
-    elements.authTitle.textContent = registering ? 'Create your account' : 'Sign in';
-  }
-
   function openAuth() {
-    setAuthMode('login'); elements.loginForm.reset(); elements.registerForm.reset();
     elements.authDialog.showModal();
   }
 
-  async function completeSignIn(user, message) {
-    state.user = user;
-    await loadConversations();
-    elements.authDialog.close(); renderAccount(); renderAll(); showToast(message);
+  let googlePopup;
+  function openGoogleSignIn() {
+    googlePopup = window.open('google-auth.php', 'google-sign-in', 'popup,width=520,height=680');
+    if (!googlePopup) showToast('Allow pop-ups to continue with Google.', true);
   }
 
-  async function submitLogin(event) {
-    event.preventDefault();
+  window.addEventListener('message', async event => {
+    if (event.origin !== window.location.origin || event.source !== googlePopup || event.data?.type !== 'google-auth') return;
+    if (!event.data.success) { showToast(event.data.message || 'Google sign-in failed.', true); return; }
     try {
-      const user = await request('auth', { method: 'POST', action: 'login', data: formObject(elements.loginForm) });
-      await completeSignIn(user, `Welcome back, ${user.name}.`);
+      await loadData();
+      if (elements.authDialog.open) elements.authDialog.close();
+      showToast('Signed in successfully.');
     } catch (error) { showToast(error.message, true); }
-  }
-
-  async function submitRegistration(event) {
-    event.preventDefault();
-    try {
-      const user = await request('auth', { method: 'POST', action: 'register', data: formObject(elements.registerForm) });
-      await completeSignIn(user, 'Your account is ready.');
-    } catch (error) { showToast(error.message, true); }
-  }
+  });
 
   async function signOut() {
     try {
@@ -405,7 +424,11 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
   async function submitProfile(event) {
     event.preventDefault();
     try {
-      state.user = await request('profile', { method: 'PUT', data: formObject(elements.profileForm) });
+      const data = formObject(elements.profileForm);
+      const file = $('#profile-avatar').files[0];
+      if (file) data.avatar = await readImage(file);
+      state.user = await request('profile', { method: 'PUT', data });
+      $('#profile-avatar').value = '';
       [state.listings, state.help_posts] = await Promise.all([request('listings'), request('help')]);
       renderAccount(); renderAll(); showToast('Profile saved.');
     } catch (error) { showToast(error.message, true); }
@@ -424,8 +447,61 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
         ${seller?.residence ? `<p class="meta">🏠 Lives at ${escapeHtml(seller.residence)}</p>` : ''}
         ${seller?.bio ? `<p>${escapeHtml(seller.bio)}</p>` : ''}
       </div>
+      ${publishedMapMarkup()}
       ${canRespondToPost(item, state.user) ? `<div class="form-actions"><button class="button primary" data-action="respond" data-resource="listings" data-id="${escapeHtml(item.id)}">Message seller</button></div>` : ''}`;
+    setupPublishedMap($('.route-map-panel', elements.detailBody), item, 'listings');
     elements.detailDialog.showModal();
+  }
+
+  function publishedMapMarkup() {
+    return `<details class="route-map-panel"><summary>View locations on map</summary>
+      <div class="route-map" aria-label="Interactive distance map"></div>
+      <p class="route-map-status" role="status" aria-live="polite">Loading map…</p></details>`;
+  }
+
+  function pointsForPost(post, resource) {
+    if (post.map_points) {
+      const points = post.map_points;
+      const pickup = points.pickup_lat == null || points.pickup_lng == null ? null : { lat: Number(points.pickup_lat), lng: Number(points.pickup_lng) };
+      const dropoff = points.dropoff_lat == null || points.dropoff_lng == null ? null : { lat: Number(points.dropoff_lat), lng: Number(points.dropoff_lng) };
+      return { pickup, dropoff };
+    }
+    return {
+      pickup: sampleLocationPoint(resource === 'listings' ? post.location : post.from_location),
+      dropoff: resource === 'help' ? sampleLocationPoint(post.to_location) : null
+    };
+  }
+
+  function setupPublishedMap(panel, post, resource) {
+    panel.addEventListener('toggle', () => {
+      if (!panel.open) return;
+      if (!routeMaps.has(panel)) {
+        const map = createPublishedMap(panel, pointsForPost(post, resource));
+        if (map) routeMaps.set(panel, map);
+      }
+      requestAnimationFrame(() => routeMaps.get(panel)?.refresh());
+    });
+  }
+
+  function openHelpDetails(post) {
+    elements.detailTitle.textContent = post.title;
+    const photo = post.photos?.[0] ? `<div class="detail-photos"><img src="${escapeHtml(safePhoto(post.photos[0]))}" alt="${escapeHtml(post.title)}"></div>` : '';
+    elements.detailBody.innerHTML = `${photo}<div class="badges"><span class="badge">${escapeHtml(post.type)}</span>${statusBadge(post.status)}</div>
+      ${routeHtml(post.from_location, post.to_location)}<p>${escapeHtml(post.details)}</p>
+      <p>${escapeHtml(dateTime(post.date, post.time))} · ${money(post.offer)} offer</p>
+      ${personLine(post.owner, 'Posted by')}${publishedMapMarkup()}
+      ${canRespondToPost(post, state.user) ? `<div class="form-actions"><button class="button primary" data-action="respond" data-resource="help" data-id="${escapeHtml(post.id)}">Respond</button></div>` : ''}`;
+    setupPublishedMap($('.route-map-panel', elements.detailBody), post, 'help');
+    elements.detailDialog.showModal();
+  }
+
+  function openPostDetails(card) {
+    const { detailResource, detailId } = card.dataset;
+    const post = (detailResource === 'listings' ? state.listings : state.help_posts).find(item => item.id === detailId);
+    if (!post) return;
+    if (elements.profileDialog.open) elements.profileDialog.close();
+    if (detailResource === 'listings') openListingDetails(post);
+    else openHelpDetails(post);
   }
 
   function openResponse(resource, post) {
@@ -485,16 +561,34 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
   async function readPhotos(files) {
     const selected = [...files].slice(0, 4 - state.photos.length);
     for (const file of selected) {
-      if (file.size > 1024 * 1024) { showToast(`${file.name} is larger than 1 MB.`, true); continue; }
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { showToast(`${file.name} is not a supported image.`, true); continue; }
-      const dataUrl = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(file); });
-      state.photos.push(dataUrl);
+      try { state.photos.push(await readImage(file)); }
+      catch (error) { showToast(error.message, true); }
     }
     renderPhotoPreview();
   }
 
+  async function readImage(file) {
+    if (file.size > 1024 * 1024) throw new Error(`${file.name} is larger than 1 MB.`);
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error(`${file.name} is not a supported image.`);
+    const image = await createImageBitmap(file);
+    const validSize = image.width >= 200 && image.height >= 200;
+    image.close();
+    if (!validSize) throw new Error('Images must be at least 200 × 200 pixels.');
+    return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(new Error('Could not read the image.')); reader.readAsDataURL(file); });
+  }
+
   function renderPhotoPreview() {
     elements.photoPreview.innerHTML = state.photos.map((photo, index) => `<span><img class="preview-photo" src="${escapeHtml(safePhoto(photo))}" alt="Selected photo ${index + 1}"><button type="button" class="small-button" data-remove-photo="${index}" aria-label="Remove photo ${index + 1}">Remove</button></span>`).join('');
+  }
+
+  function renderHelpPhoto() {
+    $('#help-photo-preview').innerHTML = helpPhotos.length ? `<span><img class="preview-photo" src="${escapeHtml(safePhoto(helpPhotos[0]))}" alt="Selected item photo"><button type="button" class="small-button" id="remove-help-photo">Remove</button></span>` : '';
+  }
+
+  function updateHelpPoints(points, selected) {
+    helpPoints = points;
+    const status = `${points.pickup ? 'Pickup selected.' : 'Pickup not selected.'} ${points.dropoff ? 'Drop-off selected.' : 'Drop-off not selected.'} Click the map to set ${selected === 'pickup' ? 'pickup' : 'drop-off'}.`;
+    $('#help-pin-status').textContent = status;
   }
 
   function formObject(form) { return Object.fromEntries(new FormData(form).entries()); }
@@ -517,7 +611,13 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
     // Time keeps moving while the form is open, so check again right before saving.
     updateScheduleLimits();
     if (!elements.helpForm.reportValidity()) return;
+    if (!helpPoints.pickup || !helpPoints.dropoff) {
+      showToast('Select both pickup and drop-off positions on the map.', true);
+      return;
+    }
     const data = formObject(elements.helpForm); const id = data.id; delete data.id; data.offer = Number(data.offer);
+    data.photos = helpPhotos;
+    data.map_points = { pickup_lat: helpPoints.pickup.lat, pickup_lng: helpPoints.pickup.lng, dropoff_lat: helpPoints.dropoff.lat, dropoff_lng: helpPoints.dropoff.lng };
     try {
       const saved = await request('help', { method: id ? 'PUT' : 'POST', id, data });
       updateStateRecord('help_posts', saved, id);
@@ -570,40 +670,77 @@ import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSc
 
   let toastTimer;
   function showToast(message, error = false) {
+    // Modal dialogs sit in the browser's top layer, above normal page content.
+    const activeDialog = $$('dialog:modal').at(-1);
+    (activeDialog || document.body).append(elements.toast);
     clearTimeout(toastTimer); elements.toast.textContent = message; elements.toast.className = `toast show${error ? ' error' : ''}`;
     toastTimer = setTimeout(() => { elements.toast.className = 'toast'; }, 3000);
   }
 
   document.addEventListener('click', event => {
+    const profile = event.target.closest('[data-profile-id]');
+    if (profile) { openUserProfile(profile.dataset.profileId); return; }
     const view = event.target.closest('[data-view]'); if (view) setView(view.dataset.view);
     const opener = event.target.closest('[data-open-form]'); if (opener) openForm(opener.dataset.openForm);
     const closer = event.target.closest('[data-close-dialog]'); if (closer) closer.closest('dialog').close();
-    const authMode = event.target.closest('[data-auth-mode]'); if (authMode) setAuthMode(authMode.dataset.authMode);
     const conversation = event.target.closest('[data-conversation]');
     if (conversation) { state.activeConversationId = conversation.dataset.conversation; renderMessages(); }
     const action = event.target.closest('[data-action]'); if (action) handlePostAction(action);
+    if (action) return;
+    const detailCard = event.target.closest('[data-detail-id]');
+    if (detailCard) openPostDetails(detailCard);
     if (event.target.closest('[data-clear-filters]')) clearFilters();
     const removePhoto = event.target.closest('[data-remove-photo]');
     if (removePhoto) { state.photos.splice(Number(removePhoto.dataset.removePhoto), 1); renderPhotoPreview(); }
+    if (event.target.closest('#remove-help-photo')) { helpPhotos = []; $('#help-photo').value = ''; renderHelpPhoto(); }
+  });
+  document.addEventListener('keydown', event => {
+    const card = event.target.closest('[data-detail-id]');
+    if (card && event.target === card && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      openPostDetails(card);
+    }
   });
   elements.search.addEventListener('input', renderMarketplace);
   elements.category.addEventListener('change', renderMarketplace);
   elements.condition.addEventListener('change', renderMarketplace);
   elements.photoInput.addEventListener('change', event => readPhotos(event.target.files));
+  $('#help-photo').addEventListener('change', async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    $('#help-submit').disabled = true;
+    try { helpPhotos = [await readImage(file)]; renderHelpPhoto(); }
+    catch (error) { event.target.value = ''; showToast(error.message, true); }
+    finally { $('#help-submit').disabled = false; }
+  });
+  $('#select-pickup').addEventListener('click', () => helpPicker?.select('pickup'));
+  $('#select-dropoff').addEventListener('click', () => helpPicker?.select('dropoff'));
   elements.listingForm.addEventListener('submit', submitListing);
   elements.helpForm.addEventListener('submit', submitHelp);
   elements.listingForm.elements.category.addEventListener('change', toggleCategoryDetail);
   ['date', 'time'].forEach(field => elements.helpForm.elements[field].addEventListener('input', updateScheduleLimits));
   $('#confirm-cancel').addEventListener('click', () => { state.pendingDelete = null; elements.confirmOverlay.hidden = true; });
   $('#confirm-delete').addEventListener('click', confirmDelete);
-  elements.loginForm.addEventListener('submit', submitLogin);
-  elements.registerForm.addEventListener('submit', submitRegistration);
+  $('#google-sign-in').addEventListener('click', openGoogleSignIn);
   elements.profileForm.addEventListener('submit', submitProfile);
   elements.respondForm.addEventListener('submit', submitResponse);
   elements.messageForm.addEventListener('submit', submitMessage);
+  elements.messageForm.elements.body.addEventListener('keydown', event => {
+    if (shouldSendMessageOnKey(event)) {
+      event.preventDefault();
+      elements.messageForm.requestSubmit();
+    }
+  });
   elements.locationsForm.addEventListener('submit', submitLocations);
   elements.signIn.addEventListener('click', openAuth);
   elements.signOut.addEventListener('click', signOut);
+  elements.detailDialog.addEventListener('close', () => {
+    const panel = $('.route-map-panel', elements.detailBody);
+    if (panel) {
+      routeMaps.get(panel)?.destroy();
+      routeMaps.delete(panel);
+    }
+  });
   $$('dialog').forEach(dialog => dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); }));
   setInterval(refreshConversations, CONVERSATION_REFRESH_MS);
 

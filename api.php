@@ -10,7 +10,6 @@ use CampusMarketplace\Domain\ConflictError;
 use CampusMarketplace\Domain\NotFoundError;
 use CampusMarketplace\Domain\OwnershipError;
 use CampusMarketplace\Domain\ValidationError;
-use function CampusMarketplace\Model\authenticateUser;
 use function CampusMarketplace\Model\closeHelpPost;
 use function CampusMarketplace\Model\createPost;
 use function CampusMarketplace\Model\findAccount;
@@ -19,7 +18,6 @@ use function CampusMarketplace\Model\getPublicProfile;
 use function CampusMarketplace\Model\isKnownResource;
 use function CampusMarketplace\Model\listConversations;
 use function CampusMarketplace\Model\listPosts;
-use function CampusMarketplace\Model\registerUser;
 use function CampusMarketplace\Model\removePost;
 use function CampusMarketplace\Model\respondToPost;
 use function CampusMarketplace\Model\sellListing;
@@ -60,33 +58,29 @@ function signedInUserId(): string
         throw new AuthenticationError('Sign in to continue.');
     }
 
-    return $userId;
-}
+    $account = findAccount(DATABASE_FILE, $userId);
+    if ($account === null || !$account['verified']) {
+        throw new AuthenticationError('Sign in with your SCU Google account.');
+    }
 
-function startSession(array $account): void
-{
-    session_regenerate_id(true);
-    $_SESSION['user_id'] = $account['id'];
+    return $userId;
 }
 
 function routeAuth(string $method, string $action): never
 {
     if ($method === 'GET') {
         $userId = (string) ($_SESSION['user_id'] ?? '');
-        respond(200, ['data' => $userId === '' ? null : findAccount(DATABASE_FILE, $userId)]);
+        $account = $userId === '' ? null : findAccount(DATABASE_FILE, $userId);
+        respond(200, ['data' => ($account['verified'] ?? false) ? $account : null]);
     }
     if ($method !== 'POST') {
         respond(405, ['error' => 'Method not allowed.']);
     }
     if ($action === 'register') {
-        $account = registerUser(DATABASE_FILE, requestBody());
-        startSession($account);
-        respond(201, ['data' => $account]);
+        respond(403, ['error' => 'Register with your SCU Google account.']);
     }
     if ($action === 'login') {
-        $account = authenticateUser(DATABASE_FILE, requestBody());
-        startSession($account);
-        respond(200, ['data' => $account]);
+        respond(403, ['error' => 'Sign in with your SCU Google account.']);
     }
     if ($action === 'logout') {
         $_SESSION = [];

@@ -7,13 +7,17 @@ A web app for SCU students to buy and sell used items, request moving and delive
 - Create an account with an `@scu.edu` email, sign in, and maintain a profile.
 - Create, edit, sell, and remove item listings.
 - Search listings by name, description, location, or category, and filter by category and condition.
-- View full listing details, including seller information and verification.
+- View listing and moving-help details, and open student profiles with current listings and sold history.
+- Add a profile photo; uploaded images must be at least 200 × 200 pixels.
 - Create, edit, close, and remove moving or delivery requests.
 - Respond to listings and help posts, chat with other students, and agree on pickup and drop-off locations.
+- View the straight-line distance between mapped pickup and drop-off locations.
+
+Open a listing or moving-help post and select **View locations on map**. When both coordinates are available, the map displays the straight-line distance without pins. Maps use OpenStreetMap tiles and need an internet connection. The bundled campus examples use approximate building locations; other written locations need coordinates before distance can be calculated.
 
 ## Prerequisites
 
-- PHP 8.1+ with the `pdo_sqlite` extension (included in standard PHP installs; check with `php -m | grep pdo_sqlite`)
+- PHP 8.1+ with the `pdo_sqlite` and `curl` extensions
 - Node.js 20+
 
 ## Setup
@@ -23,9 +27,13 @@ A web app for SCU students to buy and sell used items, request moving and delive
 
 ## Run
 
-Run `php -S localhost:8080 -t .`.
+Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the server environment using your Google OAuth client credentials. Do not commit the client secret. Add `http://localhost:8081/google-auth.php` as an authorized redirect URI for the OAuth client.
 
-Open [http://localhost:8080](http://localhost:8080), then click **Sign in** and **Create an account**. Use any `@scu.edu` address. The sample users cannot sign in.
+Run `php -S localhost:8081 -t .`.
+
+Open [http://localhost:8081](http://localhost:8081), click **Sign in**, and continue with a verified SCU Google account. Allow pop-ups. While the Google app is in testing mode, add each account as a test user in Google Auth Platform.
+
+Existing password accounts are not linked automatically. Contact the project administrator to migrate an existing account. Sample accounts cannot sign in.
 
 ## Data storage
 
@@ -39,7 +47,7 @@ The app stores its data in a SQLite database, `data/marketplace.sqlite`. On the 
 
 Run `npm run check` for syntax checks and unit tests. Unit tests call functions directly and need no server.
 
-Run the API integration tests against a temporary database:
+The existing API integration test still uses password-based registration and needs updating for Google sign-in. Run it only after updating its authentication setup. To run integration tests against a temporary database:
 
 ```bash
 MARKETPLACE_DATABASE=/tmp/marketplace-test.sqlite php -S 127.0.0.1:8080 -t .

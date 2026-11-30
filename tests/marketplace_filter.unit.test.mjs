@@ -14,19 +14,19 @@ const listings = Object.freeze([
 ]);
 
 const cases = [
-  { name: 'no filters preserves all listings in their original order', filters: {}, expected: ['desk', 'chair', 'lamp', 'fridge'] },
-  { name: 'whitespace search acts as an empty search', filters: { query: '   ' }, expected: ['desk', 'chair', 'lamp', 'fridge'] },
+  { name: 'no filters preserves available listings in their original order', filters: {}, expected: ['desk', 'lamp', 'fridge'] },
+  { name: 'whitespace search acts as an empty search', filters: { query: '   ' }, expected: ['desk', 'lamp', 'fridge'] },
   { name: 'search matches a name ignoring case and surrounding whitespace', filters: { query: '  OAK  ' }, expected: ['desk'] },
   { name: 'search also matches descriptions', filters: { query: 'bright led' }, expected: ['lamp'] },
   { name: 'search also matches pickup locations', filters: { query: 'WEST HALL' }, expected: ['desk', 'fridge'] },
   { name: 'search also matches categories', filters: { query: 'electronics' }, expected: ['lamp'] },
-  { name: 'category excludes matching-condition items in other categories', filters: { category: 'Furniture' }, expected: ['desk', 'chair'] },
+  { name: 'category excludes matching-condition items in other categories', filters: { category: 'Furniture' }, expected: ['desk'] },
   { name: 'condition excludes other conditions in the same category', filters: { condition: 'Good' }, expected: ['desk', 'lamp'] },
   { name: 'category and condition must both match', filters: { category: 'Furniture', condition: 'Good' }, expected: ['desk'] },
-  { name: 'search category and condition must all match', filters: { query: 'desk', category: 'Furniture', condition: 'Fair' }, expected: ['chair'] },
+  { name: 'search category and condition must all match', filters: { query: 'desk', category: 'Furniture', condition: 'Fair' }, expected: [] },
   { name: 'a search match cannot bypass a conflicting category', filters: { query: 'oak', category: 'Electronics' }, expected: [] },
   { name: 'unmatched search returns no listings', filters: { query: 'bicycle' }, expected: [] },
-  { name: 'sold listings remain visible when they match', filters: { query: 'reading', category: 'Furniture', condition: 'Fair' }, expected: ['chair'] }
+  { name: 'sold listings are hidden even when they match', filters: { query: 'reading', category: 'Furniture', condition: 'Fair' }, expected: [] }
 ];
 
 for (const { name, filters, expected } of cases) {
@@ -48,6 +48,6 @@ test('filtering does not reorder or modify the source array or its listings', ()
   assert.deepEqual(listings, before);
 });
 
-test('default options show every listing', () => {
-  assert.deepEqual(filterListings(listings).map(item => item.id), ['desk', 'chair', 'lamp', 'fridge']);
+test('default options show available listings', () => {
+  assert.deepEqual(filterListings(listings).map(item => item.id), ['desk', 'lamp', 'fridge']);
 });

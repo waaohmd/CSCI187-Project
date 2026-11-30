@@ -1,9 +1,25 @@
 // Keep browsing rules independent of the DOM so they can be tested directly.
+export function splitSearchMatches(value, query) {
+  const text = String(value ?? '');
+  const term = query.trim().toLowerCase();
+  if (!term) return [{ text, match: false }];
+  const chunks = [];
+  let start = 0;
+  let index;
+  while ((index = text.toLowerCase().indexOf(term, start)) !== -1) {
+    if (index > start) chunks.push({ text: text.slice(start, index), match: false });
+    chunks.push({ text: text.slice(index, index + term.length), match: true });
+    start = index + term.length;
+  }
+  if (start < text.length) chunks.push({ text: text.slice(start), match: false });
+  return chunks;
+}
+
 export function filterListings(listings, { query = '', category = 'all', condition = 'all' } = {}) {
   const search = query.trim().toLowerCase();
   return listings.filter(item => {
     const matchesText = !search || `${item.name} ${item.description} ${item.location} ${item.category} ${item.category_detail ?? ''}`.toLowerCase().includes(search);
-    return matchesText && (category === 'all' || item.category === category) && (condition === 'all' || item.condition === condition);
+    return item.status !== 'sold' && matchesText && (category === 'all' || item.category === category) && (condition === 'all' || item.condition === condition);
   });
 }
 
@@ -34,6 +50,10 @@ export function saveConversationInList(conversations, savedConversation) {
 
 export function lastMessagePreview(conversation) {
   return conversation.messages.at(-1)?.body ?? 'No messages yet.';
+}
+
+export function shouldSendMessageOnKey(event) {
+  return event.key === 'Enter' && !event.shiftKey && !event.isComposing;
 }
 
 export function fillPostForm(form, post = null) {

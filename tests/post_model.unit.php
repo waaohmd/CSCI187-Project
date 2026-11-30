@@ -9,6 +9,7 @@ require_once __DIR__ . '/database_test_helpers.php';
 use CampusMarketplace\Domain\OwnershipError;
 use CampusMarketplace\Domain\NotFoundError;
 use CampusMarketplace\Domain\ValidationError;
+use CampusMarketplace\Domain\ConflictError;
 use function CampusMarketplace\Model\closeHelpPost;
 use function CampusMarketplace\Model\createPost;
 use function CampusMarketplace\Model\isKnownResource;
@@ -57,7 +58,7 @@ try {
 
     $createdListing = createPost($dataFile, 'listings', $userId, $validListing);
     checkSame($userId, $createdListing['owner_id'], 'A new listing should belong to the signed-in user');
-    checkSame(true, $createdListing['owner']['verified'], 'A listing should show its owner verification');
+    checkSame(false, $createdListing['owner']['verified'], 'An email-only owner should not be verified');
     checkSame(
         [$createdListing['id'], 'lst_owned', 'lst_other'],
         array_column(listPosts($dataFile, 'listings'), 'id'),
@@ -90,6 +91,9 @@ try {
 
     $soldListing = sellListing($dataFile, $userId, 'lst_owned');
     checkSame('sold', $soldListing['status'], 'Selling should mark the listing as sold');
+    expectException(fn () => sellListing($dataFile, $userId, 'lst_owned'), ConflictError::class, 'A listing cannot be sold twice');
+    $editedSoldListing = updatePost($dataFile, 'listings', $userId, 'lst_owned', [...$validListing, 'status' => 'available']);
+    checkSame('sold', $editedSoldListing['status'], 'Editing cannot restore a sold listing');
 
     $closedHelpPost = closeHelpPost($dataFile, $userId, $createdHelpPost['id']);
     checkSame('closed', $closedHelpPost['status'], 'Closing should mark the help post as closed');

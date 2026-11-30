@@ -29,7 +29,7 @@ nav { display:flex; align-self:stretch; min-height:44px; max-width:100%; overflo
 .nav-button:hover { color:#fff; }
 .nav-button.active { color:#fff; border-bottom-color:var(--amber); font-weight:700; }
 .account-actions { display:flex; align-items:center; gap:10px; }
-.account-name { color:#fff; font-weight:700; font-size:14px; }
+.account-name { color:#fff; font-weight:700; font-size:14px; border:0; background:transparent; }
 .site-header .button.secondary { background:transparent; border-color:#ffffff55; color:#fff; }
 .site-header .button.secondary:hover { background:#ffffff1a; }
 
@@ -114,6 +114,8 @@ input:focus, select:focus, textarea:focus { outline:none; border-color:var(--blu
 /* Help cards */
 .help-list, .post-list { display:grid; gap:14px; }
 .help-card { display:grid; grid-template-columns:1fr 190px; overflow:hidden; background:#fff; border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); transition:transform .2s, box-shadow .2s; }
+.help-card.has-photo { grid-template-columns:minmax(0, 1fr) 220px 190px; }
+.help-photo { align-self:center; width:200px; height:200px; object-fit:cover; border-radius:10px; }
 .help-card:hover { transform:translateY(-3px); box-shadow:var(--shadow-raised); }
 .help-main { padding:18px 20px; }
 .help-header { display:flex; align-items:center; gap:12px; }
@@ -174,12 +176,24 @@ input:focus, select:focus, textarea:focus { outline:none; border-color:var(--blu
 .message.mine p, .message.mine .meta { color:#fff; }
 .message.mine .meta { opacity:.8; }
 .message-form { display:grid; grid-template-columns:1fr auto; gap:10px; align-items:end; }
+.route-map-panel { margin:12px 0; }
+.route-map-panel summary { cursor:pointer; font-weight:700; }
+.route-map-panel p { margin:10px 0; }
+.route-map-panel p:empty { display:none; }
+.route-map { position:relative; isolation:isolate; z-index:0; width:100%; height:300px; border:1px solid var(--border); border-radius:8px; }
+.route-location-label { font-weight:700; color:var(--navy); border:1px solid var(--border); border-radius:8px; padding:6px 10px; box-shadow:0 2px 8px #17203533; }
 
 /* Profile */
 .profile-form { max-width:580px; padding:22px; background:#fff; border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); }
 .profile-header { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; padding-bottom:16px; border-bottom:1px solid var(--border); }
 .profile-header .avatar { width:56px; height:56px; font-size:20px; }
 .profile-header p { margin:0; }
+.profile-link { display:flex; align-items:center; gap:10px; border:0; padding:0; background:transparent; text-align:left; color:inherit; }
+.profile-link:hover .person-name { text-decoration:underline; }
+.profile-link > span:last-child { display:grid; line-height:1.2; }
+.conversation-open { flex:1; min-width:0; border:0; padding:0; background:transparent; text-align:left; color:inherit; }
+[data-detail-id] { cursor:pointer; }
+.avatar img { width:100%; height:100%; object-fit:cover; border-radius:50%; }
 
 /* Dialogs */
 dialog { width:min(640px, 94vw); max-height:90vh; overflow:auto; border:0; border-radius:18px; padding:26px; box-shadow:0 24px 70px #17203566; }
@@ -199,7 +213,8 @@ dialog::backdrop { background:#1b2a4e99; backdrop-filter:blur(3px); }
 /* Toast */
 .toast { position:fixed; right:20px; bottom:20px; z-index:6; max-width:360px; background:var(--navy); color:#fff; padding:12px 18px; border-radius:12px; box-shadow:var(--shadow-raised); transform:translateY(100px); opacity:0; transition:.2s; }
 .toast.show { transform:translateY(0); opacity:1; }
-.toast.error { background:#9c2424; }
+.toast.error { top:20px; bottom:auto; background:#9c2424; transform:translateY(-100px); }
+.toast.error.show { transform:translateY(0); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition:none !important; }
@@ -218,6 +233,9 @@ dialog::backdrop { background:#1b2a4e99; backdrop-filter:blur(3px); }
   .page-icon { width:46px; height:46px; font-size:22px; }
   .filters, .card-grid, .my-posts-grid, .messages-layout, .form-row, .summary { grid-template-columns:1fr; }
   .help-card { grid-template-columns:1fr; }
+  .help-card.has-photo { grid-template-columns:minmax(0, 1fr) minmax(110px, 35%); }
+  .help-photo { width:calc(100% - 16px); height:auto; aspect-ratio:1; margin-right:16px; }
+  .help-card.has-photo .help-side { grid-column:1 / -1; }
   .help-side { flex-direction:row; flex-wrap:wrap; justify-content:space-between; border-left:0; border-top:1px solid var(--border); }
   .when { margin:0; }
 }

@@ -9,6 +9,7 @@ header('Content-Type: text/html; charset=utf-8');
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Buy, sell, and request moving help from students nearby.">
   <title>Campus Marketplace</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
   <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
@@ -25,7 +26,7 @@ header('Content-Type: text/html; charset=utf-8');
       <button class="nav-button" data-view="profile">Profile</button>
     </nav>
     <div class="account-actions">
-      <span id="account-name" class="account-name" hidden></span>
+      <button type="button" id="account-name" class="account-name" data-view="profile" hidden></button>
       <button class="button secondary" id="sign-in-button">Sign in</button>
       <button class="button secondary" id="sign-out-button" hidden>Sign out</button>
     </div>
@@ -70,6 +71,7 @@ header('Content-Type: text/html; charset=utf-8');
         <div id="conversation-panel" class="conversation-panel" hidden>
           <div id="conversation-heading"></div>
           <form id="locations-form" class="post-form">
+            <p id="locations-owner-note" hidden>Only the post owner can change these locations.</p>
             <div class="form-row">
               <label>Pickup location<input name="pickup_location" maxlength="120"></label>
               <label>Drop-off location<input name="dropoff_location" maxlength="120"></label>
@@ -91,8 +93,10 @@ header('Content-Type: text/html; charset=utf-8');
         <label>Name<input name="name" required maxlength="80"></label>
         <label>Residence<input name="residence" maxlength="100" placeholder="Dorm or apartment"></label>
         <label>Bio<textarea name="bio" maxlength="300" rows="4"></textarea></label>
+        <label>Profile photo (at least 200 × 200 pixels)<input id="profile-avatar" type="file" accept="image/png,image/jpeg,image/webp"></label>
         <div class="form-actions"><button type="submit" class="button primary">Save profile</button></div>
       </form>
+      <div id="profile-listings"></div>
     </section>
 
     <div class="empty-state" id="empty-state" hidden></div>
@@ -130,11 +134,17 @@ header('Content-Type: text/html; charset=utf-8');
       </div>
       <label>Pickup location<input name="from_location" required maxlength="120"></label>
       <label>Drop-off location<input name="to_location" required maxlength="120"></label>
+      <p>Select the pickup and drop-off positions on the map.</p>
+      <div class="form-row"><button type="button" class="button secondary" id="select-pickup">Set pickup pin</button><button type="button" class="button secondary" id="select-dropoff">Set drop-off pin</button></div>
+      <div id="help-pin-map" class="route-map" aria-label="Choose pickup and drop-off locations"></div>
+      <p id="help-pin-status" role="status" aria-live="polite"></p>
       <div class="form-row">
         <label>Date<input name="date" type="date" required></label>
         <label>Preferred time<input name="time" type="time" required></label>
       </div>
       <label>Details<textarea name="details" required maxlength="600" rows="4"></textarea></label>
+      <label>Item photo (optional)<input id="help-photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <div id="help-photo-preview" class="photo-preview"></div>
       <div class="form-actions"><button type="button" class="button secondary" data-close-dialog>Cancel</button><button type="submit" class="button primary" id="help-submit">Post request</button></div>
     </form>
   </dialog>
@@ -143,6 +153,12 @@ header('Content-Type: text/html; charset=utf-8');
     <div class="dialog-heading"><h2 id="detail-title"></h2><button class="icon-button" data-close-dialog aria-label="Close">×</button></div>
     <div id="detail-body"></div>
   </dialog>
+
+  <dialog id="user-profile-dialog">
+    <div class="dialog-heading"><h2>Student profile</h2><button class="icon-button" data-close-dialog aria-label="Close">×</button></div>
+    <div id="user-profile-content"></div>
+  </dialog>
+
 
   <dialog id="respond-dialog">
     <div class="dialog-heading"><h2 id="respond-title"></h2><button class="icon-button" data-close-dialog aria-label="Close">×</button></div>
@@ -155,23 +171,15 @@ header('Content-Type: text/html; charset=utf-8');
 
   <dialog id="auth-dialog">
     <div class="dialog-heading"><h2 id="auth-title">Sign in</h2><button class="icon-button" data-close-dialog aria-label="Close">×</button></div>
-    <form id="login-form" class="post-form">
-      <label>SCU email<input name="email" type="email" required autocomplete="username"></label>
-      <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
-      <div class="form-actions"><button type="button" class="button secondary" data-auth-mode="register">Create an account</button><button type="submit" class="button primary">Sign in</button></div>
-    </form>
-    <form id="register-form" class="post-form" hidden>
-      <label>Name<input name="name" required maxlength="80" autocomplete="name"></label>
-      <label>SCU email<input name="email" type="email" required placeholder="you@scu.edu" autocomplete="username"></label>
-      <label>Password (8 to 72 characters)<input name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
-      <div class="form-actions"><button type="button" class="button secondary" data-auth-mode="login">I have an account</button><button type="submit" class="button primary">Create account</button></div>
-    </form>
+    <p>Sign in or create an account with your <strong>SCU Google account</strong>.</p>
+    <button type="button" class="button primary" id="google-sign-in">Continue with Google</button>
   </dialog>
 
   <div id="confirm-overlay" class="confirm-overlay" hidden>
     <div class="confirm-box" role="alertdialog" aria-modal="true"><h2>Remove this post?</h2><p>This action cannot be undone.</p><div class="form-actions"><button class="button secondary" id="confirm-cancel">Cancel</button><button class="button danger" id="confirm-delete">Remove</button></div></div>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
   <script type="module" src="assets/app.js"></script>
 </body>
 </html>

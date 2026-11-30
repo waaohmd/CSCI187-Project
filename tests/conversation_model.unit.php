@@ -64,7 +64,7 @@ try {
     checkSame('Carry a desk', $moverConversation['post_title'], 'A mover response should name the help post');
     checkSame('West Hall', $moverConversation['pickup_location'], 'Pickup should default to the help post');
     checkSame('East Hall', $moverConversation['dropoff_location'], 'Drop-off should default to the help post');
-    checkSame(true, $moverConversation['other_user']['verified'], 'The poster should be a verified student');
+    checkSame(false, $moverConversation['other_user']['verified'], 'An email-only poster should not be verified');
 
     $repeatedResponse = respondToPost($dataFile, $buyerId, [...$listingResponse, 'body' => 'Still interested.']);
     checkSame($buyerConversation['id'], $repeatedResponse['id'], 'Responding twice should reuse the conversation');
@@ -105,6 +105,12 @@ try {
     );
     checkSame('West Hall lobby', $updatedLocations['pickup_location'], 'A participant should update pickup');
     checkSame('East Hall, room 2', $updatedLocations['dropoff_location'], 'A participant should update drop-off');
+    expectException(
+        fn () => updateMeetingLocations($dataFile, $buyerId, $buyerConversation['id'], ['pickup_location' => 'Elsewhere', 'dropoff_location' => 'Elsewhere']),
+        OwnershipError::class,
+        'A responder cannot change another user\'s post locations'
+    );
+    checkSame('West Hall lobby', getConversation($dataFile, $sellerId, $buyerConversation['id'])['pickup_location'], 'A rejected edit should leave the pickup unchanged');
 
     $outsiderActions = [
         fn () => getConversation($dataFile, $moverId, $buyerConversation['id']),

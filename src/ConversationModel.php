@@ -90,7 +90,7 @@ function appendMessage(PDO $database, string $conversationId, string $senderId, 
 function conversationView(PDO $database, array $conversation, string $userId): array
 {
     $otherUserId = $conversation['owner_id'] === $userId ? $conversation['responder_id'] : $conversation['owner_id'];
-    $otherUser = fetchOne($database, 'SELECT * FROM users WHERE id = ?', [$otherUserId]);
+    $otherUser = fetchOne($database, "SELECT users.*, EXISTS (SELECT 1 FROM google_identities WHERE google_identities.user_id = users.id) AS google_verified, COALESCE((SELECT image FROM user_avatars WHERE user_avatars.user_id = users.id), '') AS avatar FROM users WHERE id = ?", [$otherUserId]);
     $messages = fetchAll(
         $database,
         'SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid',
@@ -179,7 +179,10 @@ function sendMessage(string $databaseFile, string $userId, string $conversationI
 function updateMeetingLocations(string $databaseFile, string $userId, string $conversationId, array $data): array
 {
     $database = openDatabase($databaseFile);
-    participantConversation($database, $conversationId, $userId);
+    $conversation = participantConversation($database, $conversationId, $userId);
+    if ($conversation['owner_id'] !== $userId) {
+        throw new \CampusMarketplace\Domain\OwnershipError('Only the post owner can change these locations.');
+    }
     updateRow($database, 'conversations', $conversationId, [...validateMeetingLocations($data), 'updated_at' => timestamp()]);
 
     return freshConversationView($database, $conversationId, $userId);

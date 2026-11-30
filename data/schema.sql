@@ -31,6 +31,27 @@ CREATE TABLE IF NOT EXISTS listings (
     updated_at      TEXT
 );
 
+CREATE TABLE IF NOT EXISTS google_identities (
+    google_sub TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS user_avatars (
+    user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    image TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS post_map_points (
+    post_id TEXT NOT NULL,
+    post_type TEXT NOT NULL CHECK (post_type IN ('listings', 'help')),
+    pickup_lat REAL NOT NULL CHECK (pickup_lat BETWEEN -90 AND 90),
+    pickup_lng REAL NOT NULL CHECK (pickup_lng BETWEEN -180 AND 180),
+    dropoff_lat REAL CHECK (dropoff_lat BETWEEN -90 AND 90),
+    dropoff_lng REAL CHECK (dropoff_lng BETWEEN -180 AND 180),
+    PRIMARY KEY (post_id, post_type),
+    CHECK ((dropoff_lat IS NULL) = (dropoff_lng IS NULL))
+);
+
 CREATE TABLE IF NOT EXISTS listing_photos (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     listing_id TEXT NOT NULL REFERENCES listings (id) ON DELETE CASCADE,
@@ -53,6 +74,11 @@ CREATE TABLE IF NOT EXISTS help_posts (
     status        TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
     created_at    TEXT NOT NULL,
     updated_at    TEXT
+);
+
+CREATE TABLE IF NOT EXISTS help_post_photos (
+    help_post_id TEXT PRIMARY KEY REFERENCES help_posts (id) ON DELETE CASCADE,
+    photo TEXT NOT NULL
 );
 
 -- A conversation is about exactly one listing or one help post. When that post is
