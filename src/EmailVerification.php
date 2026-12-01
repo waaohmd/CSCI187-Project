@@ -49,6 +49,16 @@ function confirmEmail(PDO $database, string $token, int $now): bool
     ) === 1;
 }
 
+function verificationEmailPayload(string $from, string $recipient, string $verificationLink): array
+{
+    return [
+        'sender' => ['email' => $from, 'name' => 'Campus Marketplace'],
+        'to' => [['email' => $recipient]],
+        'subject' => 'Verify your Campus Marketplace email',
+        'textContent' => "Open this link to verify your Campus Marketplace email address:\n\n$verificationLink\n\nThe link expires in 24 hours. If you did not request it, you can ignore this email.",
+    ];
+}
+
 function sendAccountVerification(PDO $database, array $account): string
 {
     if ($account['verified']) {
@@ -56,27 +66,22 @@ function sendAccountVerification(PDO $database, array $account): string
     }
     $appUrl = rtrim(getenv('MARKETPLACE_PUBLIC_URL') ?: '', '/');
     $from = getenv('MARKETPLACE_EMAIL_FROM') ?: '';
-    $apiKey = getenv('RESEND_API_KEY') ?: '';
-    if (!preg_match('~\Ahttps://[a-z0-9.-]+\z~i', $appUrl) || $from === '' || $apiKey === '') {
+    $apiKey = getenv('BREVO_API_KEY') ?: '';
+    if (!preg_match('~\Ahttps://[a-z0-9.-]+\z~i', $appUrl) || !filter_var($from, FILTER_VALIDATE_EMAIL) || $apiKey === '') {
         return 'unavailable';
     }
 
     try {
         return sendVerification($database, $account, function (string $email, string $token) use ($appUrl, $from, $apiKey): bool {
             $link = $appUrl . '/verify-email.php#' . $token;
-            $request = curl_init('https://api.resend.com/emails');
+            $request = curl_init('https://api.brevo.com/v3/smtp/email');
             curl_setopt_array($request, [
                 CURLOPT_POST => true,
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_CONNECTTIMEOUT => 3,
                 CURLOPT_TIMEOUT => 5,
-                CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $apiKey, 'Content-Type: application/json'],
-                CURLOPT_POSTFIELDS => json_encode([
-                    'from' => $from,
-                    'to' => [$email],
-                    'subject' => 'Verify your Campus Marketplace email',
-                    'text' => "Open this link to verify your Campus Marketplace email address:\n\n$link\n\nThe link expires in 24 hours. If you did not request it, you can ignore this email.",
-                ], JSON_THROW_ON_ERROR),
+                CURLOPT_HTTPHEADER => ['api-key: ' . $apiKey, 'Content-Type: application/json'],
+                CURLOPT_POSTFIELDS => json_encode(verificationEmailPayload($from, $email, $link), JSON_THROW_ON_ERROR),
             ]);
             curl_exec($request);
             $status = curl_getinfo($request, CURLINFO_RESPONSE_CODE);

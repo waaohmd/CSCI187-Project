@@ -40,13 +40,13 @@ The container creates the tables in a private `marketplace` schema before Apache
 
 ### Email verification
 
-Verify a sending domain in [Resend](https://resend.com/docs/dashboard/domains/introduction) and create a sending API key. Configure these environment variables in Render:
+Verify a [sender address in Brevo](https://help.brevo.com/hc/en-us/articles/208836149-Create-a-new-sender-From-name-and-From-email) and create a Brevo API key with transactional email access. Configure these environment variables in Render:
 
 | Variable | Value |
 | --- | --- |
 | `MARKETPLACE_PUBLIC_URL` | The HTTPS address of the Render app |
-| `MARKETPLACE_EMAIL_FROM` | An address on the verified sending domain, such as `Campus Marketplace <verify@example.edu>` |
-| `RESEND_API_KEY` | The sending API key |
+| `MARKETPLACE_EMAIL_FROM` | The verified Brevo sender address, such as `verify@example.edu` |
+| `BREVO_API_KEY` | The Brevo sending API key |
 
 The app sends a link on registration or sign-in while the account is unverified, up to once every 15 minutes per account. The recipient opens the link and selects **Verify email** within 24 hours. The latest link is single-use, and earlier links stop working when a new one is sent.
 

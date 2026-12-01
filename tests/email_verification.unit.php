@@ -10,6 +10,7 @@ use function CampusMarketplace\Model\confirmEmail;
 use function CampusMarketplace\Model\getPublicProfile;
 use function CampusMarketplace\Model\registerUser;
 use function CampusMarketplace\Model\sendVerification;
+use function CampusMarketplace\Model\verificationEmailPayload;
 use function CampusMarketplace\Persistence\fetchOne;
 use function CampusMarketplace\Persistence\openDatabase;
 
@@ -50,6 +51,11 @@ try {
     checkSame(true, $verifiedAccount['verified'], 'Verification persists across sign-ins');
     checkSame('verified', sendVerification($database, $verifiedAccount, $send, $resendAt), 'Verified accounts receive no more messages');
     checkSame(2, count($tokens), 'Only two messages were sent');
+    $link = 'https://marketplace.example/verify-email.php#' . $tokens[1];
+    $email = verificationEmailPayload('marketplace@example.com', $account['email'], $link);
+    checkSame(['email' => 'marketplace@example.com', 'name' => 'Campus Marketplace'], $email['sender'], 'Brevo receives the verified sender');
+    checkSame([['email' => $account['email']]], $email['to'], 'Brevo receives only the intended recipient');
+    check(str_contains($email['textContent'], "\n$link\n"), 'The email contains the full verification link');
 } finally {
     unset($database);
     @unlink($file);

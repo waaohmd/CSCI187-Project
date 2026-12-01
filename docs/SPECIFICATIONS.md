@@ -84,7 +84,7 @@ See the [CRC diagram](CRC_DIAGRAM.png) for the classes and the [ER diagram](ER_D
 6. Registration and sign-in send unverified users a single-use link, subject to a 15-minute resend cooldown. Opening it and confirming within 24 hours marks the account as verified. Public account data uses `verified` to show the Email verified badge. Unverified accounts can use all marketplace features.
 7. Public profiles include `id`, `name`, `residence`, `bio`, and an optional avatar. They never include the email or password hash. Profiles display the user's current and sold listings.
 
-**Email delivery:** The server needs a configured sending domain and Resend key. If delivery is unavailable, account creation and sign-in still work.
+**Email delivery:** The server needs a verified Brevo sender address and a Brevo API key. If delivery is unavailable, account creation and sign-in still work.
 
 ## API reference
 
