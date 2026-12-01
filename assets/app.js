@@ -22,7 +22,7 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
     search: $('#search'), category: $('#category-filter'), condition: $('#condition-filter'),
     photoInput: $('#item-photos'), photoPreview: $('#photo-preview'), toast: $('#toast'),
     confirmOverlay: $('#confirm-overlay'), authDialog: $('#auth-dialog'), authTitle: $('#auth-title'),
-    accountName: $('#account-name'),
+    loginForm: $('#login-form'), registerForm: $('#register-form'), accountName: $('#account-name'),
     signIn: $('#sign-in-button'), signOut: $('#sign-out-button'), detailDialog: $('#detail-dialog'),
     detailTitle: $('#detail-title'), detailBody: $('#detail-body'), respondDialog: $('#respond-dialog'),
     respondTitle: $('#respond-title'), respondForm: $('#respond-form'), respondDropoff: $('#respond-dropoff'),
@@ -393,25 +393,38 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
     time.setCustomValidity(isPastSchedule(date.value, time.value, now) ? 'Choose a time later than now.' : '');
   }
 
+  function setAuthMode(mode) {
+    const registering = mode === 'register';
+    elements.loginForm.hidden = registering; elements.registerForm.hidden = !registering;
+    elements.authTitle.textContent = registering ? 'Create your account' : 'Sign in';
+  }
+
   function openAuth() {
+    setAuthMode('login'); elements.loginForm.reset(); elements.registerForm.reset();
     elements.authDialog.showModal();
   }
 
-  let googlePopup;
-  function openGoogleSignIn() {
-    googlePopup = window.open('google-auth.php', 'google-sign-in', 'popup,width=520,height=680');
-    if (!googlePopup) showToast('Allow pop-ups to continue with Google.', true);
+  async function completeSignIn(user, message) {
+    state.user = user;
+    await loadConversations();
+    elements.authDialog.close(); renderAccount(); renderAll(); showToast(message);
   }
 
-  window.addEventListener('message', async event => {
-    if (event.origin !== window.location.origin || event.source !== googlePopup || event.data?.type !== 'google-auth') return;
-    if (!event.data.success) { showToast(event.data.message || 'Google sign-in failed.', true); return; }
+  async function submitLogin(event) {
+    event.preventDefault();
     try {
-      await loadData();
-      if (elements.authDialog.open) elements.authDialog.close();
-      showToast('Signed in successfully.');
+      const user = await request('auth', { method: 'POST', action: 'login', data: formObject(elements.loginForm) });
+      await completeSignIn(user, `Welcome back, ${user.name}.`);
     } catch (error) { showToast(error.message, true); }
-  });
+  }
+
+  async function submitRegistration(event) {
+    event.preventDefault();
+    try {
+      const user = await request('auth', { method: 'POST', action: 'register', data: formObject(elements.registerForm) });
+      await completeSignIn(user, 'Your account is ready.');
+    } catch (error) { showToast(error.message, true); }
+  }
 
   async function signOut() {
     try {
@@ -683,6 +696,7 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
     const view = event.target.closest('[data-view]'); if (view) setView(view.dataset.view);
     const opener = event.target.closest('[data-open-form]'); if (opener) openForm(opener.dataset.openForm);
     const closer = event.target.closest('[data-close-dialog]'); if (closer) closer.closest('dialog').close();
+    const authMode = event.target.closest('[data-auth-mode]'); if (authMode) setAuthMode(authMode.dataset.authMode);
     const conversation = event.target.closest('[data-conversation]');
     if (conversation) { state.activeConversationId = conversation.dataset.conversation; renderMessages(); }
     const action = event.target.closest('[data-action]'); if (action) handlePostAction(action);
@@ -721,7 +735,8 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
   ['date', 'time'].forEach(field => elements.helpForm.elements[field].addEventListener('input', updateScheduleLimits));
   $('#confirm-cancel').addEventListener('click', () => { state.pendingDelete = null; elements.confirmOverlay.hidden = true; });
   $('#confirm-delete').addEventListener('click', confirmDelete);
-  $('#google-sign-in').addEventListener('click', openGoogleSignIn);
+  elements.loginForm.addEventListener('submit', submitLogin);
+  elements.registerForm.addEventListener('submit', submitRegistration);
   elements.profileForm.addEventListener('submit', submitProfile);
   elements.respondForm.addEventListener('submit', submitResponse);
   elements.messageForm.addEventListener('submit', submitMessage);

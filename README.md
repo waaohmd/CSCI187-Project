@@ -17,50 +17,35 @@ Open a listing or moving-help post and select **View locations on map**. When bo
 
 ## Prerequisites
 
-- PHP 8.1+ with the `pdo_sqlite` and `curl` extensions
-- Node.js 20+
+- Docker and a Supabase Postgres project for the app
+- PHP 8.1+ with `pdo_sqlite` and Node.js 20+ to run the unit tests directly
 
 ## Setup
 
 1. Run `git clone https://github.com/waaohmd/CSCI187-Project.git`.
 2. Run `cd CSCI187-Project`.
 
-## Run
+## Deploy to Render with Supabase Postgres
 
-Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the server environment using your Google OAuth client credentials. Do not commit the client secret. Add `http://localhost:8081/google-auth.php` as an authorized redirect URI for the OAuth client.
+Create a free Supabase project and a free Docker Web Service in Render. Connect the Render service to the branch containing this Dockerfile. In Supabase, open **Connect** and select **Session pooler**. Set these environment variables in Render using the values from Supabase:
 
-Run `php -S localhost:8081 -t .`.
+| Variable | Value |
+| --- | --- |
+| `MARKETPLACE_POSTGRES_DSN` | `pgsql:host=<session-pooler-host>;port=5432;dbname=postgres;sslmode=require` |
+| `MARKETPLACE_POSTGRES_USER` | Session pooler username, usually `postgres.<project-ref>` |
+| `MARKETPLACE_POSTGRES_PASSWORD` | Supabase database password |
 
-Open [http://localhost:8081](http://localhost:8081), click **Sign in**, and continue with a verified SCU Google account. Allow pop-ups. While the Google app is in testing mode, add each account as a test user in Google Auth Platform.
-
-Existing password accounts are not linked automatically. Contact the project administrator to migrate an existing account. Sample accounts cannot sign in.
-
-## Data storage
-
-The app stores its data in a SQLite database, `data/marketplace.sqlite`. On the first request, the app creates the database from `data/schema.sql` (tables and constraints) and loads the sample data in `data/seed.sql`. Data persists across sessions and server restarts.
-
-- To inspect the data, run `sqlite3 data/marketplace.sqlite` or open the file in any SQLite viewer.
-- To start over with only the sample data, stop the server, delete `data/marketplace.sqlite`, and start it again.
-- To use a different database file, set `MARKETPLACE_DATABASE=/path/to/file.sqlite` before starting the server.
+The container creates the tables in a private `marketplace` schema before Apache starts. The hosted database starts empty. Open the Render HTTPS URL and create an account with an `@scu.edu` address and password.
 
 ## Test
 
-Run `npm run check` for syntax checks and unit tests. Unit tests call functions directly and need no server.
-
-The existing API integration test still uses password-based registration and needs updating for Google sign-in. Run it only after updating its authentication setup. To run integration tests against a temporary database:
-
-```bash
-MARKETPLACE_DATABASE=/tmp/marketplace-test.sqlite php -S 127.0.0.1:8080 -t .
-npm run test:api
-```
-
-Run the last command in a second terminal. Without `MARKETPLACE_DATABASE`, the tests add accounts to `data/marketplace.sqlite`.
+Run `npm run check` for syntax and unit tests. GitHub Actions builds the Docker image and runs `npm run test:api` against an isolated Postgres database. The API tests create test accounts and posts, so point them at a test deployment.
 
 ## Troubleshooting
 
-- **"The PHP server is not running."** The page was opened without PHP. Start the server from the **Run** section.
+- **"The PHP server is not running."** Open the service's Render HTTPS URL and check the deployment logs.
 - **"Use your @scu.edu email address."** Accounts require an SCU email.
-- **"Unable to open the database."** PHP is missing `pdo_sqlite`, or the server cannot write to the `data` folder.
+- **"Unable to open the database."** Check that the Supabase project is active and that the Render environment contains the session pooler credentials.
 
 ## Project documents
 

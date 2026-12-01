@@ -140,7 +140,7 @@ function withOwners(PDO $database, array $posts): array
 
     $placeholders = implode(', ', array_fill(0, count($ownerIds), '?'));
     $owners = [];
-    foreach (fetchAll($database, "SELECT users.*, EXISTS (SELECT 1 FROM google_identities WHERE google_identities.user_id = users.id) AS google_verified, COALESCE((SELECT image FROM user_avatars WHERE user_avatars.user_id = users.id), '') AS avatar FROM users WHERE id IN ($placeholders)", $ownerIds) as $user) {
+    foreach (fetchAll($database, "SELECT users.*, COALESCE((SELECT image FROM user_avatars WHERE user_avatars.user_id = users.id), '') AS avatar FROM users WHERE id IN ($placeholders)", $ownerIds) as $user) {
         $owners[$user['id']] = publicUser($user);
     }
 
@@ -184,7 +184,8 @@ function listPosts(string $databaseFile, string $resource): array
 {
     $database = openDatabase($databaseFile);
     $table = RESOURCE_TABLES[$resource];
-    $posts = fetchAll($database, "SELECT * FROM $table ORDER BY created_at DESC, rowid DESC");
+    $tieBreaker = $database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? 'id' : 'rowid';
+    $posts = fetchAll($database, "SELECT * FROM $table ORDER BY created_at DESC, $tieBreaker DESC");
 
     return withOwners($database, withMapPoints($database, $resource, withPhotos($database, $resource, $posts)));
 }

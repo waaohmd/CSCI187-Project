@@ -10,6 +10,7 @@ use CampusMarketplace\Domain\ConflictError;
 use CampusMarketplace\Domain\NotFoundError;
 use CampusMarketplace\Domain\OwnershipError;
 use CampusMarketplace\Domain\ValidationError;
+use function CampusMarketplace\Model\authenticateUser;
 use function CampusMarketplace\Model\closeHelpPost;
 use function CampusMarketplace\Model\createPost;
 use function CampusMarketplace\Model\findAccount;
@@ -18,6 +19,7 @@ use function CampusMarketplace\Model\getPublicProfile;
 use function CampusMarketplace\Model\isKnownResource;
 use function CampusMarketplace\Model\listConversations;
 use function CampusMarketplace\Model\listPosts;
+use function CampusMarketplace\Model\registerUser;
 use function CampusMarketplace\Model\removePost;
 use function CampusMarketplace\Model\respondToPost;
 use function CampusMarketplace\Model\sellListing;
@@ -25,10 +27,9 @@ use function CampusMarketplace\Model\sendMessage;
 use function CampusMarketplace\Model\updateMeetingLocations;
 use function CampusMarketplace\Model\updatePost;
 use function CampusMarketplace\Model\updateProfile;
-use function CampusMarketplace\Persistence\openSeededDatabase;
+use function CampusMarketplace\Persistence\openDatabase;
 
-// The SQLite database file. Integration tests point this at a temporary file so they never change real data.
-define('DATABASE_FILE', getenv('MARKETPLACE_DATABASE') ?: __DIR__ . '/data/marketplace.sqlite');
+const DATABASE_FILE = '';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -58,29 +59,33 @@ function signedInUserId(): string
         throw new AuthenticationError('Sign in to continue.');
     }
 
-    $account = findAccount(DATABASE_FILE, $userId);
-    if ($account === null || !$account['verified']) {
-        throw new AuthenticationError('Sign in with your SCU Google account.');
-    }
-
     return $userId;
+}
+
+function startSession(array $account): void
+{
+    session_regenerate_id(true);
+    $_SESSION['user_id'] = $account['id'];
 }
 
 function routeAuth(string $method, string $action): never
 {
     if ($method === 'GET') {
         $userId = (string) ($_SESSION['user_id'] ?? '');
-        $account = $userId === '' ? null : findAccount(DATABASE_FILE, $userId);
-        respond(200, ['data' => ($account['verified'] ?? false) ? $account : null]);
+        respond(200, ['data' => $userId === '' ? null : findAccount(DATABASE_FILE, $userId)]);
     }
     if ($method !== 'POST') {
         respond(405, ['error' => 'Method not allowed.']);
     }
     if ($action === 'register') {
-        respond(403, ['error' => 'Register with your SCU Google account.']);
+        $account = registerUser(DATABASE_FILE, requestBody());
+        startSession($account);
+        respond(201, ['data' => $account]);
     }
     if ($action === 'login') {
-        respond(403, ['error' => 'Sign in with your SCU Google account.']);
+        $account = authenticateUser(DATABASE_FILE, requestBody());
+        startSession($account);
+        respond(200, ['data' => $account]);
     }
     if ($action === 'logout') {
         $_SESSION = [];
@@ -167,12 +172,19 @@ function routeRequest(string $method, string $resource, string $recordId, string
     respond(404, ['error' => 'Unknown resource.']);
 }
 
-session_set_cookie_params(['path' => '/', 'httponly' => true, 'samesite' => 'Strict']);
+session_set_cookie_params([
+    'path' => '/',
+    'httponly' => true,
+    'secure' => getenv('MARKETPLACE_SECURE_COOKIES') === '1',
+    'samesite' => 'Strict',
+]);
 session_start();
 
 try {
-    // Creates the tables and sample data the first time the app runs.
-    openSeededDatabase(DATABASE_FILE);
+    if (!getenv('MARKETPLACE_POSTGRES_DSN')) {
+        respond(503, ['error' => 'The marketplace database is not configured.']);
+    }
+    openDatabase(DATABASE_FILE);
     routeRequest(
         $_SERVER['REQUEST_METHOD'] ?? 'GET',
         (string) ($_GET['resource'] ?? ''),
@@ -189,6 +201,9 @@ try {
     respond(404, ['error' => $error->getMessage()]);
 } catch (ConflictError $error) {
     respond(409, ['error' => $error->getMessage()]);
+} catch (PDOException $error) {
+    error_log($error->getMessage());
+    respond(500, ['error' => 'The database could not complete the request.']);
 } catch (\RuntimeException $error) {
     respond(500, ['error' => $error->getMessage()]);
 }

@@ -90,10 +90,11 @@ function appendMessage(PDO $database, string $conversationId, string $senderId, 
 function conversationView(PDO $database, array $conversation, string $userId): array
 {
     $otherUserId = $conversation['owner_id'] === $userId ? $conversation['responder_id'] : $conversation['owner_id'];
-    $otherUser = fetchOne($database, "SELECT users.*, EXISTS (SELECT 1 FROM google_identities WHERE google_identities.user_id = users.id) AS google_verified, COALESCE((SELECT image FROM user_avatars WHERE user_avatars.user_id = users.id), '') AS avatar FROM users WHERE id = ?", [$otherUserId]);
+    $otherUser = fetchOne($database, "SELECT users.*, COALESCE((SELECT image FROM user_avatars WHERE user_avatars.user_id = users.id), '') AS avatar FROM users WHERE id = ?", [$otherUserId]);
+    $tieBreaker = $database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? 'id' : 'rowid';
     $messages = fetchAll(
         $database,
-        'SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid',
+        "SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at, $tieBreaker",
         [$conversation['id']]
     );
 
@@ -128,9 +129,10 @@ function freshConversationView(PDO $database, string $conversationId, string $us
 function listConversations(string $databaseFile, string $userId): array
 {
     $database = openDatabase($databaseFile);
+    $tieBreaker = $database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? 'id' : 'rowid';
     $conversations = fetchAll(
         $database,
-        'SELECT * FROM conversations WHERE owner_id = ? OR responder_id = ? ORDER BY updated_at DESC, rowid DESC',
+        "SELECT * FROM conversations WHERE owner_id = ? OR responder_id = ? ORDER BY updated_at DESC, $tieBreaker DESC",
         [$userId, $userId]
     );
 

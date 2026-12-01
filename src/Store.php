@@ -17,6 +17,25 @@ const SEED_FILE = __DIR__ . '/../data/seed.sql';
 function openDatabase(string $databaseFile): PDO
 {
     static $connections = [];
+    $postgresDsn = getenv('MARKETPLACE_POSTGRES_DSN');
+    if ($postgresDsn !== false && $postgresDsn !== '') {
+        if (!isset($connections[$postgresDsn])) {
+            try {
+                $connections[$postgresDsn] = new PDO(
+                    $postgresDsn,
+                    getenv('MARKETPLACE_POSTGRES_USER') ?: null,
+                    getenv('MARKETPLACE_POSTGRES_PASSWORD') ?: null,
+                    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
+                );
+                $connections[$postgresDsn]->exec('SET search_path TO marketplace');
+            } catch (PDOException $error) {
+                unset($connections[$postgresDsn]);
+                throw new RuntimeException('Unable to open the database.', 0, $error);
+            }
+        }
+        return $connections[$postgresDsn];
+    }
+
     if (isset($connections[$databaseFile])) {
         return $connections[$databaseFile];
     }
@@ -49,7 +68,7 @@ function openSeededDatabase(string $databaseFile, string $seedFile = SEED_FILE):
 {
     $isNew = !is_file($databaseFile) || filesize($databaseFile) === 0;
     $database = openDatabase($databaseFile);
-    if ($isNew) {
+    if ($isNew && $database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite') {
         inTransaction($database, fn () => $database->exec(readSqlFile($seedFile)));
     }
 
@@ -140,7 +159,7 @@ function inTransaction(PDO $database, callable $work): mixed
 
 function isUniqueViolation(PDOException $error): bool
 {
-    return str_contains($error->getMessage(), 'UNIQUE constraint failed');
+    return $error->getCode() === '23505' || str_contains($error->getMessage(), 'UNIQUE constraint failed');
 }
 
 function newId(string $prefix): string
@@ -148,8 +167,11 @@ function newId(string $prefix): string
     return $prefix . bin2hex(random_bytes(5));
 }
 
-/** ISO 8601 UTC timestamp. One fixed format keeps string ordering correct in SQL. */
+/** ISO 8601 UTC timestamp. Postgres uses microseconds to order rapid writes. */
 function timestamp(): string
 {
+    if (getenv('MARKETPLACE_POSTGRES_DSN')) {
+        return (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d\TH:i:s.u\Z');
+    }
     return gmdate('Y-m-d\TH:i:s\Z');
 }

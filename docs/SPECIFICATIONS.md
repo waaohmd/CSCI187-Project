@@ -76,15 +76,15 @@ See the [CRC diagram](CRC_DIAGRAM.png) for the classes and the [ER diagram](ER_D
 
 ## Specifications for authentication [13–15]
 
-1. When the user selects **Continue with Google**, the app opens a sign-in window, prompts them to choose an account, and requests a Google authorization code with state and PKCE. Signing out of the marketplace does not sign the user out of Google.
-2. The server exchanges the code with Google, fetches the Google profile, and starts a session only for an email-verified SCU Workspace account. Existing email-only accounts are not linked automatically.
+1. When the user clicks **Create an account**, the system asks for a name, an `@scu.edu` email, and a password of 8–72 characters. The system rejects any other email domain and any email that already has an account.
+2. When the user clicks **Sign in**, the system checks their email and password and starts a session. A failed attempt shows "Email or password is incorrect." without saying which field failed.
 3. When the user clicks **Sign out**, the system ends the session and opens the Marketplace page.
 4. Creating or changing posts, responding, messaging, and opening **My posts**, **Messages**, or **Profile** require a signed-in user. The API rejects signed-out requests with status `401`.
 5. The **Profile** page lets the user change their name (1–80 characters), residence (up to 100 characters), and bio (up to 300 characters). The email cannot change.
-6. The interface does not show verification badges. Google sign-in requires a verified SCU Workspace account.
+6. Public account data uses `verified` to indicate an `@scu.edu` address. The interface does not display verification badges.
 7. Public profiles include `id`, `name`, `residence`, `bio`, and an optional avatar. They never include the email or password hash. Profiles display the user's current and sold listings.
 
-**Known limit:** Google sign-in requires a configured OAuth client and an SCU test account. Legacy password accounts require a separate migration process.
+**Known limit:** Registration checks the email domain. Mailbox ownership is unverified.
 
 ## API reference
 
@@ -93,8 +93,8 @@ All requests go to `api.php`. Set `resource` to `auth`, `profile`, `listings`, `
 | Method | Query | Body | Sign-in | Result |
 | --- | --- | --- | --- | --- |
 | `GET` | `resource=auth` | none | No | `200` with the signed-in account, or `null` |
-| `POST` | `resource=auth&action=register` | any | No | `403`; use Google sign-in |
-| `POST` | `resource=auth&action=login` | any | No | `403`; use Google sign-in |
+| `POST` | `resource=auth&action=register` | `name`, `email`, `password` | No | `201` with the account, signed in |
+| `POST` | `resource=auth&action=login` | `email`, `password` | No | `200` with the account, signed in |
 | `POST` | `resource=auth&action=logout` | none | No | `200` with `null` |
 | `GET` | `resource=profile&id=…` | none | No | `200` with a public profile |
 | `PUT` | `resource=profile` | `name`, `residence`, `bio` | Yes | `200` with the updated account |

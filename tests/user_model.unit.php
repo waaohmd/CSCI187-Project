@@ -28,7 +28,7 @@ try {
     $account = registerUser($dataFile, $registration);
     check(str_starts_with($account['id'], 'usr_'), 'A user ID should use the user prefix');
     checkSame('hue@scu.edu', $account['email'], 'An account should include its own email');
-    checkSame(false, $account['verified'], 'An email-only account should not be verified');
+    checkSame(true, $account['verified'], 'An SCU account should be verified');
     check(!array_key_exists('password_hash', $account), 'An account should not expose its password hash');
 
     $storedUser = fetchOne(openDatabase($dataFile), 'SELECT * FROM users WHERE id = ?', [$account['id']]);

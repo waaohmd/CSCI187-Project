@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 const baseUrl = process.env.BASE_URL || 'http://127.0.0.1:8080';
-const uniqueSuffix = Date.now();
+const uniqueSuffix = crypto.randomUUID();
 
 function newClient() {
   let cookie = '';
@@ -53,7 +53,8 @@ const helpBody = {
   date: '2026-10-22',
   time: '14:30',
   offer: 15,
-  details: 'Temporary request created by the integration test.'
+  details: 'Temporary request created by the integration test.',
+  map_points: { pickup_lat: 37.3496, pickup_lng: -121.9389, dropoff_lat: 37.3512, dropoff_lng: -121.9359 }
 };
 
 const seller = newClient();
@@ -83,7 +84,9 @@ await expectData(seller, 'auth', { method: 'POST', action: 'login', body: { emai
 
 const profile = await expectData(seller, 'profile', { method: 'PUT', body: { name: 'CI Seller', residence: 'Test Hall', bio: 'Testing' } });
 assert.equal(profile.residence, 'Test Hall');
-assert.equal((await expectData(visitor, 'profile', { id: sellerAccount.id })).name, 'CI Seller');
+const publicProfile = await expectData(visitor, 'profile', { id: sellerAccount.id });
+assert.equal(publicProfile.name, 'CI Seller');
+assert.ok(!Object.hasOwn(publicProfile, 'email'), 'Public profiles should hide email addresses');
 await expectError(visitor, 'profile', { id: 'usr_missing' }, 404);
 
 const initialListings = await expectData(visitor, 'listings');
@@ -109,6 +112,8 @@ await expectError(seller, 'listings', { method: 'DELETE' }, 400);
 
 const help = await expectData(buyer, 'help', { method: 'POST', body: helpBody }, 201);
 assert.equal(help.status, 'open');
+assert.deepEqual(help.map_points, helpBody.map_points);
+assert.deepEqual((await expectData(visitor, 'help')).find(post => post.id === help.id).map_points, helpBody.map_points);
 const updatedHelp = await expectData(buyer, 'help', { method: 'PUT', id: help.id, body: { ...helpBody, to_location: 'Test Hall C', offer: 18 } });
 assert.equal(updatedHelp.to_location, 'Test Hall C');
 assert.equal(updatedHelp.offer, 18);
@@ -124,6 +129,7 @@ await expectError(outsider, 'conversations', { id: conversation.id }, 403);
 
 const reply = await expectData(seller, 'conversations', { method: 'POST', id: conversation.id, action: 'message', body: { body: 'Yes, it is.' } }, 201);
 assert.equal(reply.messages.length, 2);
+assert.deepEqual(reply.messages.map(message => message.body), ['Is this available?', 'Yes, it is.']);
 assert.equal(reply.other_user.id, buyerAccount.id);
 const locations = await expectData(seller, 'conversations', { method: 'PUT', id: conversation.id, body: { pickup_location: 'Lobby', dropoff_location: 'Room 2' } });
 assert.equal(locations.pickup_location, 'Lobby');
@@ -139,6 +145,7 @@ await expectError(outsider, 'conversations', { method: 'POST', body: { post_type
 const soldListing = await expectData(seller, 'listings', { method: 'POST', id: listing.id, action: 'sell' });
 assert.equal(soldListing.status, 'sold');
 await expectError(outsider, 'conversations', { method: 'POST', body: { post_type: 'listing', post_id: listing.id, body: 'Hello' } }, 409);
+assert.equal((await expectData(visitor, 'listings')).find(item => item.id === listing.id).status, 'sold');
 
 await expectData(seller, 'listings', { method: 'DELETE', id: listing.id });
 await expectData(buyer, 'help', { method: 'DELETE', id: help.id });

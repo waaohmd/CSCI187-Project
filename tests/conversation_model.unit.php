@@ -64,7 +64,7 @@ try {
     checkSame('Carry a desk', $moverConversation['post_title'], 'A mover response should name the help post');
     checkSame('West Hall', $moverConversation['pickup_location'], 'Pickup should default to the help post');
     checkSame('East Hall', $moverConversation['dropoff_location'], 'Drop-off should default to the help post');
-    checkSame(false, $moverConversation['other_user']['verified'], 'An email-only poster should not be verified');
+    checkSame(true, $moverConversation['other_user']['verified'], 'The poster should be a verified student');
 
     $repeatedResponse = respondToPost($dataFile, $buyerId, [...$listingResponse, 'body' => 'Still interested.']);
     checkSame($buyerConversation['id'], $repeatedResponse['id'], 'Responding twice should reuse the conversation');

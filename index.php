@@ -171,8 +171,17 @@ header('Content-Type: text/html; charset=utf-8');
 
   <dialog id="auth-dialog">
     <div class="dialog-heading"><h2 id="auth-title">Sign in</h2><button class="icon-button" data-close-dialog aria-label="Close">×</button></div>
-    <p>Sign in or create an account with your <strong>SCU Google account</strong>.</p>
-    <button type="button" class="button primary" id="google-sign-in">Continue with Google</button>
+    <form id="login-form" class="post-form">
+      <label>SCU email<input name="email" type="email" required autocomplete="username"></label>
+      <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+      <div class="form-actions"><button type="button" class="button secondary" data-auth-mode="register">Create an account</button><button type="submit" class="button primary">Sign in</button></div>
+    </form>
+    <form id="register-form" class="post-form" hidden>
+      <label>Name<input name="name" required maxlength="80" autocomplete="name"></label>
+      <label>SCU email<input name="email" type="email" required placeholder="you@scu.edu" autocomplete="username"></label>
+      <label>Password (8 to 72 characters)<input name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+      <div class="form-actions"><button type="button" class="button secondary" data-auth-mode="login">I have an account</button><button type="submit" class="button primary">Create account</button></div>
+    </form>
   </dialog>
 
   <div id="confirm-overlay" class="confirm-overlay" hidden>

@@ -31,11 +31,6 @@ CREATE TABLE IF NOT EXISTS listings (
     updated_at      TEXT
 );
 
-CREATE TABLE IF NOT EXISTS google_identities (
-    google_sub TEXT PRIMARY KEY,
-    user_id TEXT NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE
-);
-
 CREATE TABLE IF NOT EXISTS user_avatars (
     user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
     image TEXT NOT NULL

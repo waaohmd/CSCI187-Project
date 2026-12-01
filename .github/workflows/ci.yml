@@ -45,26 +45,54 @@ jobs:
       - name: Check PHP syntax
         run: find . -type f -name '*.php' -print0 | xargs -0 -n1 php -l
 
-      - name: Run API integration tests
+  postgres:
+    name: Docker API / PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-test-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build and test the deployed image
         shell: bash
         run: |
-          MARKETPLACE_DATABASE="$RUNNER_TEMP/marketplace.sqlite" php -S 127.0.0.1:8080 -t . > "$RUNNER_TEMP/php-server.log" 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -v ON_ERROR_STOP=1 \
+            -c 'CREATE ROLE anon; CREATE ROLE authenticated;'
+          docker build -t campus-marketplace .
+          docker run -d --name campus-marketplace --network "${{ job.services.postgres.network }}" \
+            -p 127.0.0.1:8080:80 \
+            -e 'MARKETPLACE_POSTGRES_DSN=pgsql:host=postgres;dbname=postgres' \
+            -e MARKETPLACE_POSTGRES_USER=postgres \
+            -e MARKETPLACE_POSTGRES_PASSWORD=ci-test-only \
+            campus-marketplace
+          trap 'docker logs campus-marketplace; docker rm -f campus-marketplace' EXIT
 
           ready=false
-          for attempt in {1..20}; do
+          for attempt in {1..40}; do
             if curl --fail --silent 'http://127.0.0.1:8080/api.php?resource=listings' > /dev/null; then
               ready=true
               break
             fi
-            sleep 0.25
+            sleep 0.5
           done
 
           if [ "$ready" != true ]; then
-            cat "$RUNNER_TEMP/php-server.log"
             exit 1
           fi
 
           npm run test:api
+          docker restart campus-marketplace
+          curl --fail --silent --retry 10 --retry-connrefused 'http://127.0.0.1:8080/api.php?resource=listings' > /dev/null
 
