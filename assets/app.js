@@ -1,4 +1,4 @@
-import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSchedule, lastMessagePreview, localDateString, localTimeString, messageSenderName, openHelpPosts, postsOwnedBy, saveConversationInList, savePostInCollection, shouldSendMessageOnKey, splitSearchMatches } from './marketplace.js';
+import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSchedule, lastMessagePreview, localDateString, localTimeString, messageSenderName, openHelpPosts, postsOwnedBy, saveConversationInList, savePostInCollection, shouldSendMessageOnKey, splitSearchMatches, verificationReminder } from './marketplace.js';
 import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './route-map.js';
 
 (() => {
@@ -24,6 +24,7 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
     confirmOverlay: $('#confirm-overlay'), authDialog: $('#auth-dialog'), authTitle: $('#auth-title'),
     loginForm: $('#login-form'), registerForm: $('#register-form'), accountName: $('#account-name'),
     signIn: $('#sign-in-button'), signOut: $('#sign-out-button'), detailDialog: $('#detail-dialog'),
+    verificationBanner: $('#verification-banner'), verificationMessage: $('#verification-message'),
     detailTitle: $('#detail-title'), detailBody: $('#detail-body'), respondDialog: $('#respond-dialog'),
     respondTitle: $('#respond-title'), respondForm: $('#respond-form'), respondDropoff: $('#respond-dropoff'),
     conversationList: $('#conversation-list'), conversationPanel: $('#conversation-panel'),
@@ -313,6 +314,9 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
     const signedIn = Boolean(state.user);
     elements.signIn.hidden = signedIn; elements.signOut.hidden = !signedIn; elements.accountName.hidden = !signedIn;
     elements.accountName.textContent = state.user?.name ?? '';
+    const reminder = verificationReminder(state.user);
+    elements.verificationMessage.textContent = reminder;
+    elements.verificationBanner.hidden = !reminder;
   }
 
   function renderAll() {
@@ -407,12 +411,10 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
   }
 
   async function completeSignIn(user, message) {
-    if (user.verification_email === 'sent') message += ' Check your inbox for the verification link.';
-    if (user.verification_email === 'recent') message += ' Check your inbox for the most recent verification link.';
-    if (user.verification_email === 'unavailable') message += ' The verification email could not be sent. Try signing in again later.';
     state.user = user;
     await loadConversations();
     elements.authDialog.close(); renderAccount(); renderAll(); showToast(message);
+    if (!elements.verificationBanner.hidden) window.scrollTo(0, 0);
   }
 
   async function submitLogin(event) {

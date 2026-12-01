@@ -74,6 +74,18 @@ export function categoryLabel(listing) {
 
 const pad = value => String(value).padStart(2, '0');
 
+export function verificationReminder(user) {
+  if (!user || user.verified) return '';
+  const folderReminder = 'If you don’t see it, check your spam or junk folder.';
+  if (user.verification_email === 'unavailable') {
+    return 'We couldn’t send a new link. Check your inbox and spam or junk folder for an earlier email, or try signing in again later.';
+  }
+  if (user.verification_email === 'sent') {
+    return 'We sent you a verification link. Open it to verify your account. ' + folderReminder;
+  }
+  return 'Open the most recent verification link in your inbox. ' + folderReminder;
+}
+
 // Use the browser's local clock; toISOString() is UTC and can be a day ahead in the evening.
 export function localDateString(now = new Date()) {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;

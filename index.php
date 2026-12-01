@@ -33,6 +33,13 @@ header('Content-Type: text/html; charset=utf-8');
   </header>
 
   <main class="container">
+    <section class="verification-banner" id="verification-banner" aria-labelledby="verification-title" hidden>
+      <span class="verification-icon" aria-hidden="true">✉</span>
+      <div>
+        <h2 id="verification-title">Check your email to earn a verification badge</h2>
+        <p id="verification-message">Open the verification link in your inbox. If you don’t see it, check your spam or junk folder.</p>
+      </div>
+    </section>
     <div class="page-heading">
       <span class="page-icon" id="page-icon" aria-hidden="true">🛍️</span>
       <div><h1 id="page-title">Items for sale</h1><p id="page-description">Buy used items from students nearby.</p></div>

@@ -35,6 +35,10 @@ nav { display:flex; align-self:stretch; min-height:44px; max-width:100%; overflo
 
 /* Page layout */
 .container { width:min(1120px, 92vw); margin:34px auto 70px; }
+.verification-banner { display:flex; align-items:flex-start; gap:14px; margin-bottom:24px; padding:16px 18px; background:#f7f9ff; border:1px solid #cad8ff; border-left:4px solid var(--blue); border-radius:var(--radius); box-shadow:var(--shadow); }
+.verification-icon { display:grid; place-items:center; flex:none; width:38px; height:38px; border-radius:10px; background:var(--blue-soft); color:var(--blue-dark); font-size:20px; line-height:1; }
+.verification-banner h2 { margin:0 0 3px; color:var(--navy); font-size:17px; line-height:1.3; }
+.verification-banner p { margin:0; color:var(--navy-light); font-size:14px; }
 .page-heading { display:flex; align-items:center; gap:16px; margin-bottom:24px; }
 .page-heading p { margin:0; }
 .page-icon { display:grid; place-items:center; width:56px; height:56px; flex:none; font-size:28px; background:#fff; border-radius:16px; box-shadow:var(--shadow); }
