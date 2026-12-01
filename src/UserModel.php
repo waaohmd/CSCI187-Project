@@ -33,12 +33,12 @@ function accountView(array $user): array
 
 function findUser(PDO $database, string $userId): ?array
 {
-    return fetchOne($database, 'SELECT users.*, COALESCE((SELECT image FROM user_avatars WHERE user_avatars.user_id = users.id), \'\') AS avatar FROM users WHERE id = ?', [$userId]);
+    return fetchOne($database, 'SELECT users.*, email_verifications.email_verified_at, COALESCE((SELECT image FROM user_avatars WHERE user_avatars.user_id = users.id), \'\') AS avatar FROM users LEFT JOIN email_verifications ON email_verifications.user_id = users.id WHERE id = ?', [$userId]);
 }
 
 function findUserByEmail(PDO $database, string $email): ?array
 {
-    return fetchOne($database, 'SELECT * FROM users WHERE email = ?', [$email]);
+    return fetchOne($database, 'SELECT users.*, email_verifications.email_verified_at FROM users LEFT JOIN email_verifications ON email_verifications.user_id = users.id WHERE email = ?', [$email]);
 }
 
 function registerUser(string $databaseFile, array $data): array

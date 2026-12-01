@@ -7,7 +7,7 @@ RUN apt-get update \
 
 WORKDIR /var/www/html
 ENV MARKETPLACE_SECURE_COOKIES=1
-COPY index.php api.php ./
+COPY index.php api.php verify-email.php ./
 COPY assets/ ./assets/
 COPY src/ /var/www/marketplace/src/
 COPY data/schema.sql /var/www/marketplace/data/schema.sql

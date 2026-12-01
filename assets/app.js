@@ -108,7 +108,9 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
 
   const avatar = user => `<span class="avatar" style="background:${avatarColor(user?.id)}" aria-hidden="true">${user?.avatar ? `<img src="${escapeHtml(safePhoto(user.avatar))}" alt="">` : escapeHtml(initials(user?.name))}</span>`;
 
-  const personLine = (user, role) => `<div class="person"><button type="button" class="profile-link" data-profile-id="${escapeHtml(user?.id ?? '')}">${avatar(user)}<span><span class="person-name">${escapeHtml(user?.name ?? 'Unknown student')}</span><span class="person-role">${escapeHtml(role)}</span></span></button></div>`;
+  const verificationBadge = user => user?.verified ? '<span class="badge verified">Email verified</span>' : '';
+
+  const personLine = (user, role) => `<div class="person"><button type="button" class="profile-link" data-profile-id="${escapeHtml(user?.id ?? '')}">${avatar(user)}<span><span class="person-name">${escapeHtml(user?.name ?? 'Unknown student')} ${verificationBadge(user)}</span><span class="person-role">${escapeHtml(role)}</span></span></button></div>`;
 
   function emptyStateHtml({ icon, title, text, action }) {
     const button = action ? `<button class="button primary" ${action.attribute}>${escapeHtml(action.label)}</button>` : '';
@@ -285,7 +287,7 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
 
   function renderProfile() {
     const form = elements.profileForm;
-    elements.profileStatus.innerHTML = `<div class="profile-header">${avatar(state.user)}<div><strong>${escapeHtml(state.user.name)}</strong><p class="meta">${escapeHtml(state.user.email)}</p></div></div>`;
+    elements.profileStatus.innerHTML = `<div class="profile-header">${avatar(state.user)}<div><strong>${escapeHtml(state.user.name)}</strong> ${verificationBadge(state.user)}<p class="meta">${escapeHtml(state.user.email)}</p>${state.user.verified ? '' : '<p class="meta">Verify your email using the link we send when you sign in.</p>'}</div></div>`;
     ['name', 'residence', 'bio'].forEach(field => { form.elements[field].value = state.user[field]; });
     elements.profileListings.innerHTML = profileListingsHtml(state.user.id);
     hideEmptyState();
@@ -405,6 +407,9 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
   }
 
   async function completeSignIn(user, message) {
+    if (user.verification_email === 'sent') message += ' Check your inbox for the verification link.';
+    if (user.verification_email === 'recent') message += ' Check your inbox for the most recent verification link.';
+    if (user.verification_email === 'unavailable') message += ' The verification email could not be sent. Try signing in again later.';
     state.user = user;
     await loadConversations();
     elements.authDialog.close(); renderAccount(); renderAll(); showToast(message);

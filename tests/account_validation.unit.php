@@ -55,9 +55,9 @@ $error = expectException(
 );
 checkSame('bio', $error->field, 'Validation should identify the bio');
 
-check(isScuEmail('student@scu.edu'), 'An SCU email should be verified');
+check(isScuEmail('student@scu.edu'), 'An SCU email should be accepted');
 check(isScuEmail('STUDENT@SCU.EDU'), 'SCU email checks should ignore case');
-check(!isScuEmail('student@example.com'), 'A non-SCU email should not be verified');
+check(!isScuEmail('student@example.com'), 'A non-SCU email should be rejected');
 
 $publicUser = publicUser([
     'id' => 'usr_1',
@@ -67,7 +67,7 @@ $publicUser = publicUser([
     'residence' => 'West Hall',
     'bio' => 'Hello',
 ]);
-checkSame(true, $publicUser['verified'], 'A public profile should show verification');
+checkSame(false, $publicUser['verified'], 'An SCU email alone does not verify the inbox');
 check(!array_key_exists('email', $publicUser), 'A public profile should hide the email');
 check(!array_key_exists('password_hash', $publicUser), 'A public profile should hide the password hash');
 

@@ -230,7 +230,7 @@ function publicUser(array $user): array
         'residence' => $user['residence'] ?? '',
         'bio' => $user['bio'] ?? '',
         'avatar' => $user['avatar'] ?? '',
-        'verified' => isScuEmail($user['email'] ?? ''),
+        'verified' => isset($user['email_verified_at']),
     ];
 }
 

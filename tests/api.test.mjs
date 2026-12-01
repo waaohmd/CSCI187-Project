@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 
 const baseUrl = process.env.BASE_URL || 'http://127.0.0.1:8080';
 const uniqueSuffix = crypto.randomUUID();
@@ -71,7 +72,7 @@ await expectError(visitor, 'listings', { method: 'PATCH' }, 405);
 
 await expectError(visitor, 'auth', { method: 'POST', action: 'register', body: { ...registration('nonscu'), email: 'a@gmail.com' } }, 422);
 const sellerAccount = await expectData(seller, 'auth', { method: 'POST', action: 'register', body: registration('seller') }, 201);
-assert.equal(sellerAccount.verified, true);
+assert.equal(sellerAccount.verified, false);
 await expectError(visitor, 'auth', { method: 'POST', action: 'register', body: registration('seller') }, 409);
 await expectError(visitor, 'auth', { method: 'POST', action: 'login', body: { email: sellerAccount.email, password: 'wrong-password' } }, 401);
 const buyerAccount = await expectData(buyer, 'auth', { method: 'POST', action: 'register', body: registration('buyer') }, 201);
@@ -92,7 +93,7 @@ await expectError(visitor, 'profile', { id: 'usr_missing' }, 404);
 const initialListings = await expectData(visitor, 'listings');
 const listing = await expectData(seller, 'listings', { method: 'POST', body: listingBody }, 201);
 assert.equal(listing.owner_id, sellerAccount.id);
-assert.equal(listing.owner.verified, true);
+assert.equal(listing.owner.verified, false, 'Unverified accounts can post without earning a badge');
 assert.equal(listing.status, 'available');
 const listingsAfterCreate = await expectData(visitor, 'listings');
 assert.equal(listingsAfterCreate.length, initialListings.length + 1, 'Creating must add a listing');
@@ -100,6 +101,30 @@ assert.ok(
   initialListings.every(initial => listingsAfterCreate.some(current => current.id === initial.id)),
   'Creating a listing must not replace existing listings'
 );
+if (process.env.VERIFICATION_TEST_CONTAINER) {
+  const token = execFileSync('docker', ['exec', process.env.VERIFICATION_TEST_CONTAINER, 'php', '-r', `
+    require '/var/www/marketplace/src/UserModel.php';
+    require '/var/www/marketplace/src/EmailVerification.php';
+    $account = CampusMarketplace\\Model\\findAccount('', $argv[1]);
+    CampusMarketplace\\Model\\sendVerification(
+      CampusMarketplace\\Persistence\\openDatabase(''),
+      $account,
+      function ($email, $token) { echo $token; return true; },
+      time()
+    );
+  `, sellerAccount.id], { encoding: 'utf8' });
+  assert.match(token, /^[a-f0-9]{64}$/);
+  const verifyUrl = new URL('/verify-email.php', baseUrl);
+  assert.equal((await fetch(verifyUrl)).status, 200);
+  assert.equal((await expectData(seller, 'auth')).verified, false, 'Opening the page cannot claim the token');
+  const submit = () => fetch(verifyUrl, { method: 'POST', body: new URLSearchParams({ token }) });
+  assert.equal((await submit()).status, 200);
+  assert.equal((await submit()).status, 400, 'A verification link can only be used once');
+  assert.equal((await expectData(seller, 'auth')).verified, true);
+  assert.equal((await expectData(visitor, 'profile', { id: sellerAccount.id })).verified, true);
+  assert.equal((await expectData(visitor, 'listings')).find(post => post.id === listing.id).owner.verified, true);
+  assert.equal((await expectData(buyer, 'auth')).verified, false, 'The link verifies only the intended account');
+}
 await expectError(seller, 'listings', { method: 'POST', body: { ...listingBody, price: -1 } }, 422);
 
 const updatedListing = await expectData(seller, 'listings', { method: 'PUT', id: listing.id, body: { ...listingBody, price: 10, condition: 'Fair' } });

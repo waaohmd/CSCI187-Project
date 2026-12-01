@@ -5,6 +5,7 @@ A web app for SCU students to buy and sell used items, request moving and delive
 ## Features
 
 - Create an account with an `@scu.edu` email, sign in, and maintain a profile.
+- Confirm an emailed link to earn an **Email verified** badge. Unverified users can still post and message.
 - Create, edit, sell, and remove item listings.
 - Search listings by name, description, location, or category, and filter by category and condition.
 - View listing and moving-help details, and open student profiles with current listings and sold history.
@@ -36,6 +37,20 @@ Create a free Supabase project and a free Docker Web Service in Render. Connect 
 | `MARKETPLACE_POSTGRES_PASSWORD` | Supabase database password |
 
 The container creates the tables in a private `marketplace` schema before Apache starts. The hosted database starts empty. Open the Render HTTPS URL and create an account with an `@scu.edu` address and password.
+
+### Email verification
+
+Verify a sending domain in [Resend](https://resend.com/docs/dashboard/domains/introduction) and create a sending API key. Configure these environment variables in Render:
+
+| Variable | Value |
+| --- | --- |
+| `MARKETPLACE_PUBLIC_URL` | The HTTPS address of the Render app |
+| `MARKETPLACE_EMAIL_FROM` | An address on the verified sending domain, such as `Campus Marketplace <verify@example.edu>` |
+| `RESEND_API_KEY` | The sending API key |
+
+The app sends a link on registration or sign-in while the account is unverified, up to once every 15 minutes per account. The recipient opens the link and selects **Verify email** within 24 hours. The latest link is single-use, and earlier links stop working when a new one is sent.
+
+Supabase stores accounts in `users` with password hashes, verification status and token hashes in `email_verifications`, and listings, help posts, photos, map points, conversations, and messages in related tables. Existing accounts start with no verification badge until they confirm their email.
 
 ## Test
 

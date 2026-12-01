@@ -58,7 +58,7 @@ try {
 
     $createdListing = createPost($dataFile, 'listings', $userId, $validListing);
     checkSame($userId, $createdListing['owner_id'], 'A new listing should belong to the signed-in user');
-    checkSame(true, $createdListing['owner']['verified'], 'A listing should show its owner verification');
+    checkSame(false, $createdListing['owner']['verified'], 'An unverified owner can publish a listing');
     checkSame(
         [$createdListing['id'], 'lst_owned', 'lst_other'],
         array_column(listPosts($dataFile, 'listings'), 'id'),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/src/PostModel.php';
 require_once __DIR__ . '/src/UserModel.php';
 require_once __DIR__ . '/src/ConversationModel.php';
+require_once __DIR__ . '/src/EmailVerification.php';
 
 use CampusMarketplace\Domain\AuthenticationError;
 use CampusMarketplace\Domain\ConflictError;
@@ -23,6 +24,7 @@ use function CampusMarketplace\Model\registerUser;
 use function CampusMarketplace\Model\removePost;
 use function CampusMarketplace\Model\respondToPost;
 use function CampusMarketplace\Model\sellListing;
+use function CampusMarketplace\Model\sendAccountVerification;
 use function CampusMarketplace\Model\sendMessage;
 use function CampusMarketplace\Model\updateMeetingLocations;
 use function CampusMarketplace\Model\updatePost;
@@ -66,6 +68,7 @@ function startSession(array $account): void
 {
     session_regenerate_id(true);
     $_SESSION['user_id'] = $account['id'];
+    session_write_close();
 }
 
 function routeAuth(string $method, string $action): never
@@ -80,11 +83,13 @@ function routeAuth(string $method, string $action): never
     if ($action === 'register') {
         $account = registerUser(DATABASE_FILE, requestBody());
         startSession($account);
+        $account['verification_email'] = sendAccountVerification(openDatabase(DATABASE_FILE), $account);
         respond(201, ['data' => $account]);
     }
     if ($action === 'login') {
         $account = authenticateUser(DATABASE_FILE, requestBody());
         startSession($account);
+        $account['verification_email'] = sendAccountVerification(openDatabase(DATABASE_FILE), $account);
         respond(200, ['data' => $account]);
     }
     if ($action === 'logout') {

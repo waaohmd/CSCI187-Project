@@ -90,7 +90,7 @@ jobs:
           }
 
           wait_for_api
-          npm run test:api
+          VERIFICATION_TEST_CONTAINER=campus-marketplace npm run test:api
           docker restart campus-marketplace
           wait_for_api
           account_count=$(docker exec "${{ job.services.postgres.id }}" psql -U postgres -Atc 'SELECT count(*) FROM marketplace.users')

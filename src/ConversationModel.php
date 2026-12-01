@@ -90,7 +90,7 @@ function appendMessage(PDO $database, string $conversationId, string $senderId, 
 function conversationView(PDO $database, array $conversation, string $userId): array
 {
     $otherUserId = $conversation['owner_id'] === $userId ? $conversation['responder_id'] : $conversation['owner_id'];
-    $otherUser = fetchOne($database, "SELECT users.*, COALESCE((SELECT image FROM user_avatars WHERE user_avatars.user_id = users.id), '') AS avatar FROM users WHERE id = ?", [$otherUserId]);
+    $otherUser = fetchOne($database, "SELECT users.*, email_verifications.email_verified_at, COALESCE((SELECT image FROM user_avatars WHERE user_avatars.user_id = users.id), '') AS avatar FROM users LEFT JOIN email_verifications ON email_verifications.user_id = users.id WHERE id = ?", [$otherUserId]);
     $tieBreaker = $database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? 'id' : 'rowid';
     $messages = fetchAll(
         $database,

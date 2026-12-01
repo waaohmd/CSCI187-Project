@@ -8,7 +8,7 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS users (
     id            TEXT PRIMARY KEY,                     -- usr_ + random hex
     name          TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
-    email         TEXT NOT NULL UNIQUE COLLATE NOCASE,  -- verified when it ends in @scu.edu
+    email         TEXT NOT NULL UNIQUE COLLATE NOCASE,  -- sign-ups require an @scu.edu address
     password_hash TEXT NOT NULL DEFAULT '',             -- empty for sample users, so nobody can sign in as them
     residence     TEXT NOT NULL DEFAULT '',
     bio           TEXT NOT NULL DEFAULT '',
@@ -34,6 +34,15 @@ CREATE TABLE IF NOT EXISTS listings (
 CREATE TABLE IF NOT EXISTS user_avatars (
     user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
     image TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS email_verifications (
+    user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    token_hash TEXT UNIQUE,
+    sent_at BIGINT NOT NULL,
+    expires_at BIGINT NOT NULL,
+    email_verified_at BIGINT,
+    CHECK ((token_hash IS NULL) = (email_verified_at IS NOT NULL))
 );
 
 CREATE TABLE IF NOT EXISTS post_map_points (

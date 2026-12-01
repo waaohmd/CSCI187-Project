@@ -140,7 +140,7 @@ function withOwners(PDO $database, array $posts): array
 
     $placeholders = implode(', ', array_fill(0, count($ownerIds), '?'));
     $owners = [];
-    foreach (fetchAll($database, "SELECT users.*, COALESCE((SELECT image FROM user_avatars WHERE user_avatars.user_id = users.id), '') AS avatar FROM users WHERE id IN ($placeholders)", $ownerIds) as $user) {
+    foreach (fetchAll($database, "SELECT users.*, email_verifications.email_verified_at, COALESCE((SELECT image FROM user_avatars WHERE user_avatars.user_id = users.id), '') AS avatar FROM users LEFT JOIN email_verifications ON email_verifications.user_id = users.id WHERE id IN ($placeholders)", $ownerIds) as $user) {
         $owners[$user['id']] = publicUser($user);
     }
 
