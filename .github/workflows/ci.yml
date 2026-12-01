@@ -79,20 +79,20 @@ jobs:
             campus-marketplace
           trap 'docker logs campus-marketplace; docker rm -f campus-marketplace' EXIT
 
-          ready=false
-          for attempt in {1..40}; do
-            if curl --fail --silent 'http://127.0.0.1:8080/api.php?resource=listings' > /dev/null; then
-              ready=true
-              break
-            fi
-            sleep 0.5
-          done
+          wait_for_api() {
+            for attempt in {1..40}; do
+              if curl --fail --silent --max-time 2 'http://127.0.0.1:8080/api.php?resource=listings' > /dev/null; then
+                return 0
+              fi
+              sleep 0.5
+            done
+            return 1
+          }
 
-          if [ "$ready" != true ]; then
-            exit 1
-          fi
-
+          wait_for_api
           npm run test:api
           docker restart campus-marketplace
-          curl --fail --silent --retry 10 --retry-connrefused 'http://127.0.0.1:8080/api.php?resource=listings' > /dev/null
+          wait_for_api
+          account_count=$(docker exec "${{ job.services.postgres.id }}" psql -U postgres -Atc 'SELECT count(*) FROM marketplace.users')
+          test "$account_count" = 3
 
