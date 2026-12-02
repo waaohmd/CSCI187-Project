@@ -32,7 +32,7 @@ Render deploys the PHP app from `main`. Supabase Postgres stores accounts, listi
 
 ## Tests
 
-Run `npm run check` for syntax checks and unit tests. The local checks use PHP 8.1+ with `pdo_sqlite` and Node.js 20+. GitHub Actions also builds the Docker image and runs `npm run test:api` against an isolated Postgres database.
+Run `npm run check` for syntax checks and the unit suite. The suite includes direct business-logic tests and model tests using a temporary SQLite database. The local checks use PHP 8.1+ with `pdo_sqlite` and Node.js 20+. GitHub Actions also builds the Docker image and runs `npm run test:api` against an isolated Postgres database.
 
 ## Project documents
 
@@ -41,7 +41,7 @@ All project documents are in the [`docs`](docs) folder:
 - [User requirements](docs/REQUIREMENTS.md): what students need from the app.
 - [Specifications](docs/SPECIFICATIONS.md): how the app behaves, plus the API reference.
 - [CRC diagram](docs/CRC_DIAGRAM.png): the classes, their responsibilities, and collaborators. Edit it in `docs/CRC_DIAGRAM.drawio`.
-- [ER diagram](docs/ER_DIAGRAM.png): the database tables and how they relate.
+- [ER diagram](docs/ER_DIAGRAM.md): the database tables and their relationships ([image](docs/ER_DIAGRAM.png)).
 
 [`data/schema.sql`](data/schema.sql) creates the database tables, and [`data/seed.sql`](data/seed.sql) holds the sample data.
 

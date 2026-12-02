@@ -8,9 +8,9 @@ These specifications describe how the MVP behaves. Each section maps to the matc
 - **Controller:** `api.php` manages the session, routes HTTP requests to the models, and translates their errors into JSON responses. It contains no business rules.
 - **Models:** `src/PostModel.php` manages listings and help posts. `src/UserModel.php` manages accounts and profiles. `src/ConversationModel.php` manages responses, messages, and meeting locations.
 - **Domain:** `src/Domain.php` contains plain validation, permission, and lookup functions.
-- **Storage:** `src/Store.php` connects to the SQLite database `data/marketplace.sqlite` through PDO and runs prepared SQL statements. `data/schema.sql` defines the tables, and `data/seed.sql` holds the sample data loaded when the database is first created.
+- **Storage:** `src/Store.php` uses PDO with PostgreSQL in the deployed app and SQLite in local model tests. `data/schema.sql` defines the tables, and `data/seed.sql` contains the initial campus records for a newly seeded SQLite database.
 
-See the [CRC diagram](CRC_DIAGRAM.png) for the classes and the [ER diagram](ER_DIAGRAM.png) for the data model.
+See the [CRC diagram](CRC_DIAGRAM.png) for the classes and the [ER diagram](ER_DIAGRAM.md) for the data model.
 
 ## Specifications for posting [1–5]
 
@@ -126,10 +126,10 @@ Set `post_type` to `listing` or `help`. Successful responses use the shape `{ "d
 
 ## Data model
 
-The app stores its data in a SQLite database with six tables: `users`, `listings`, `listing_photos`, `help_posts`, `conversations`, and `messages`. [`data/schema.sql`](../data/schema.sql) creates them and lists every column, and the [ER diagram](ER_DIAGRAM.png) shows how the tables relate.
+The deployed app stores its data in PostgreSQL; model tests also exercise the SQLite schema. [`data/schema.sql`](../data/schema.sql) defines the 14 tables and their constraints. The [ER diagram](ER_DIAGRAM.md) shows every table, column, and foreign key, including reservations and ratings.
 
 1. Data persists across sessions and server restarts. The app supports creating, reading, updating, and deleting listings and help posts; creating, reading, and updating accounts, conversations, and messages.
-2. On its first request, the app creates the database and loads the sample data in `data/seed.sql`. It never reloads the sample data into an existing database.
+2. The deployment initializes the PostgreSQL schema at startup without replacing existing records. A newly seeded SQLite database loads `data/seed.sql` once; opening an existing database does not reload it.
 3. All queries use prepared statements with bound parameters, so user input is never inserted directly into SQL.
 4. Creating a post with its photos, and creating a conversation with its first message, each run in a transaction, so either every row is saved or none is.
 5. Foreign keys and `CHECK` constraints reject invalid data even if the app's own validation is bypassed.
@@ -146,7 +146,7 @@ All timestamps use ISO 8601 in UTC. Sample users have an empty `password_hash`, 
 
 ## Testing
 
-- `*.unit.php` and `*.unit.test.mjs` files call plain functions directly and need no server. Model tests use a temporary SQLite database built from the real schema.
+- The unit suite tests validation, filtering, scheduling, map behavior, and other rules directly without a web server. Some `.unit.php` files exercise models with a temporary SQLite database; those are database integration tests, not isolated unit tests.
 - `tests/database.unit.php` checks that data survives a restart, that sample data loads only once, and that constraints, cascades, and transactions work.
 - `tests/api.test.mjs` is the integration test. It sends HTTP requests to a running PHP server.
 - Every core feature has a test of its expected behavior, plus tests for boundaries, invalid input, and failure states.

@@ -276,6 +276,25 @@ function assertConversationParticipant(array $conversation, string $userId): voi
     }
 }
 
+function assertCanReserveListing(array $listing, string $buyerId, bool $reserved): void
+{
+    if (($listing['owner_id'] ?? '') === $buyerId) throw new ValidationError('listing_id', 'You cannot reserve your own listing.');
+    if (($listing['status'] ?? '') !== 'available') throw new ConflictError('This listing is no longer available.');
+    if ($reserved) throw new ConflictError('This listing is already reserved.');
+}
+
+function assertCanCompleteReservation(array $reservation, string $userId): void
+{
+    if (($reservation['seller_id'] ?? '') !== $userId) throw new OwnershipError('Only the seller can complete the transaction.');
+    if (($reservation['status'] ?? '') !== 'active') throw new ConflictError('This reservation is no longer active.');
+}
+
+function assertCanRateSeller(array $reservation, string $userId): void
+{
+    if (($reservation['buyer_id'] ?? '') !== $userId) throw new OwnershipError('Only the buyer can rate the seller.');
+    if (($reservation['status'] ?? '') !== 'completed') throw new ConflictError('The seller must complete the transaction first.');
+}
+
 function findPostIndex(array $posts, string $postId): int
 {
     foreach ($posts as $index => $post) {

@@ -11,6 +11,9 @@ use CampusMarketplace\Domain\OwnershipError;
 use CampusMarketplace\Domain\ValidationError;
 use PDO;
 use PDOException;
+use function CampusMarketplace\Domain\assertCanReserveListing;
+use function CampusMarketplace\Domain\assertCanCompleteReservation;
+use function CampusMarketplace\Domain\assertCanRateSeller;
 use function CampusMarketplace\Persistence\execute;
 use function CampusMarketplace\Persistence\fetchAll;
 use function CampusMarketplace\Persistence\fetchOne;
@@ -41,11 +44,11 @@ function reserveListing(string $databaseFile, string $buyerId, string $listingId
         $reservationId = inTransaction($database, function () use ($database, $buyerId, $listingId): string {
             $listing = fetchOne($database, 'SELECT * FROM listings WHERE id = ?', [$listingId]);
             if ($listing === null) throw new NotFoundError('Listing not found.');
-            if ($listing['owner_id'] === $buyerId) throw new ValidationError('listing_id', 'You cannot reserve your own listing.');
+            assertCanReserveListing($listing, $buyerId, false);
             // Lock the listing before checking status and competing reservations.
             $locked = execute($database, "UPDATE listings SET status = status WHERE id = ? AND status = 'available'", [$listingId]);
             if ($locked !== 1) throw new ConflictError('This listing is no longer available.');
-            if (fetchOne($database, "SELECT id FROM reservations WHERE listing_id = ? AND status = 'active'", [$listingId])) throw new ConflictError('This listing is already reserved.');
+            assertCanReserveListing($listing, $buyerId, fetchOne($database, "SELECT id FROM reservations WHERE listing_id = ? AND status = 'active'", [$listingId]) !== null);
             $id = newId('rsv_');
             $now = timestamp();
             insertRow($database, 'reservations', ['id' => $id, 'listing_id' => $listingId, 'listing_name' => $listing['name'], 'seller_id' => $listing['owner_id'], 'buyer_id' => $buyerId, 'status' => 'active', 'created_at' => $now, 'updated_at' => $now]);
@@ -72,7 +75,7 @@ function completeReservation(string $databaseFile, string $sellerId, string $res
     $database = openDatabase($databaseFile);
     inTransaction($database, function () use ($database, $sellerId, $reservationId): void {
         $reservation = reservationForParticipant($database, $reservationId, $sellerId);
-        if ($reservation['seller_id'] !== $sellerId) throw new OwnershipError('Only the seller can complete the transaction.');
+        assertCanCompleteReservation($reservation, $sellerId);
         $listingId = $reservation['listing_id'];
         if ($listingId === null || execute($database, "UPDATE listings SET status = status WHERE id = ? AND status = 'available'", [$listingId]) !== 1) throw new ConflictError('The listing is no longer available.');
         if (execute($database, "UPDATE reservations SET status = 'completed', updated_at = ? WHERE id = ? AND status = 'active'", [timestamp(), $reservationId]) !== 1) throw new ConflictError('This reservation is no longer active.');
@@ -85,8 +88,7 @@ function rateSeller(string $databaseFile, string $buyerId, string $reservationId
 {
     $database = openDatabase($databaseFile);
     $reservation = reservationForParticipant($database, $reservationId, $buyerId);
-    if ($reservation['buyer_id'] !== $buyerId) throw new OwnershipError('Only the buyer can rate the seller.');
-    if ($reservation['status'] !== 'completed') throw new ConflictError('The seller must complete the transaction first.');
+    assertCanRateSeller($reservation, $buyerId);
     $stars = filter_var($data['stars'] ?? null, FILTER_VALIDATE_INT);
     if ($stars === false || $stars < 1 || $stars > 5) throw new ValidationError('stars', 'Choose one to five stars.');
     try {

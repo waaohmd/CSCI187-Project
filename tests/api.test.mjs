@@ -172,8 +172,20 @@ const closedHelp = await expectData(buyer, 'help', { method: 'POST', id: help.id
 assert.equal(closedHelp.status, 'closed');
 await expectError(outsider, 'conversations', { method: 'POST', body: { post_type: 'help', post_id: help.id, body: 'Hello' } }, 409);
 
-const soldListing = await expectData(seller, 'listings', { method: 'POST', id: listing.id, action: 'sell' });
-assert.equal(soldListing.status, 'sold');
+await expectError(visitor, 'reservations', {}, 401);
+const reservation = await expectData(buyer, 'reservations', { method: 'POST', body: { listing_id: listing.id } }, 201);
+assert.equal(reservation.status, 'active');
+assert.equal((await expectData(visitor, 'listings')).find(item => item.id === listing.id).reserved, true);
+await expectError(outsider, 'reservations', { method: 'POST', body: { listing_id: listing.id } }, 409);
+await expectError(buyer, 'reservations', { method: 'POST', id: reservation.id, action: 'complete' }, 403);
+await expectError(buyer, 'reservations', { method: 'POST', id: reservation.id, action: 'rate', body: { stars: 5 } }, 409);
+await expectError(seller, 'listings', { method: 'POST', id: listing.id, action: 'sell' }, 409);
+const completed = await expectData(seller, 'reservations', { method: 'POST', id: reservation.id, action: 'complete' });
+assert.equal(completed.status, 'completed');
+await expectError(seller, 'reservations', { method: 'POST', id: reservation.id, action: 'rate', body: { stars: 5 } }, 403);
+await expectData(buyer, 'reservations', { method: 'POST', id: reservation.id, action: 'rate', body: { stars: 5 } }, 201);
+await expectError(buyer, 'reservations', { method: 'POST', id: reservation.id, action: 'rate', body: { stars: 5 } }, 409);
+assert.equal((await expectData(visitor, 'profile', { id: sellerAccount.id })).seller_rating, 5);
 await expectError(outsider, 'conversations', { method: 'POST', body: { post_type: 'listing', post_id: listing.id, body: 'Hello' } }, 409);
 assert.equal((await expectData(visitor, 'listings')).find(item => item.id === listing.id).status, 'sold');
 

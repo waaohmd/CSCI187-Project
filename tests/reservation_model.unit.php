@@ -47,6 +47,10 @@ try {
     rateSeller($file, 'buyer', $id, ['stars' => 4]);
     expectException(fn () => rateSeller($file, 'buyer', $id, ['stars' => 5]), ConflictError::class, 'Each transaction can be rated once');
     checkSame(4.0, getPublicProfile($file, 'seller')['seller_rating'], 'Seller profile displays actual buyer ratings');
+    $reopened = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $persisted = $reopened->query("SELECT r.status, s.stars FROM reservations r JOIN seller_ratings s ON s.reservation_id = r.id WHERE r.id = '" . $id . "'")->fetch(PDO::FETCH_ASSOC);
+    checkSame(['status' => 'completed', 'stars' => 4], $persisted, 'Completion and rating persist after reconnecting');
+    $reopened = null;
     removePost($file, 'listings', 'seller', $listingId);
     checkSame(4.0, getPublicProfile($file, 'seller')['seller_rating'], 'Rating remains after the sold listing is removed');
 

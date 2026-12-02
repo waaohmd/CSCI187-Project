@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createPublishedMap, createRoutePicker, sampleLocationPoint, straightLineDistanceKm } from '../assets/route-map.js';
+import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicker, sampleLocationPoint, straightLineDistanceKm } from '../assets/route-map.js';
 
 test('identical points have zero distance', () => {
   const point = { lat: 37.3496, lng: -121.939 };
@@ -68,4 +68,40 @@ test('the route picker sets and replaces pickup and drop-off pins', () => {
   click({ latlng: { lat: 5, lng: 6 } });
   assert.deepEqual(updates.at(-1).points.dropoff, { lat: 5, lng: 6 });
   assert.equal(removed.length, 1);
+});
+
+test('the pickup picker selects and replaces a location', () => {
+  let click;
+  let removed = 0;
+  const selected = [];
+  const map = { setView: () => map, on: (event, handler) => { click = handler; }, removeLayer: () => { removed++; }, invalidateSize() {}, remove() {} };
+  const leaflet = { map: () => map, tileLayer: () => ({ addTo() {} }), marker: () => ({ addTo() { return this; } }) };
+  const picker = createPickupPicker({}, null, point => selected.push(point), leaflet);
+  click({ latlng: { lat: 1, lng: 2 } });
+  click({ latlng: { lat: 3, lng: 4 } });
+  assert.deepEqual(selected, [{ lat: 1, lng: 2 }, { lat: 3, lng: 4 }]);
+  assert.equal(removed, 1);
+  picker.destroy();
+  assert.equal(createPickupPicker({}, null, () => {}, null), null);
+});
+
+test('item map shows mapped listings with text labels and skips unknown locations', () => {
+  const originalDocument = globalThis.document;
+  globalThis.document = { createElement: () => ({ textContent: '' }) };
+  try {
+    const markers = [];
+    const layer = { addTo() { return this; }, clearLayers() { markers.length = 0; } };
+    const map = { setView: () => map, invalidateSize() {} };
+    const leaflet = {
+      map: () => map,
+      tileLayer: () => ({ addTo() {} }),
+      layerGroup: () => layer,
+      marker: point => ({ bindTooltip(label) { this.label = label.textContent; return this; }, addTo() { markers.push({ point, label: this.label }); } })
+    };
+    const itemMap = createItemMap({}, [{ name: '<Desk>', map_points: { pickup_lat: 37.3, pickup_lng: -121.9 } }, { name: 'Unknown', location: 'Unknown' }], leaflet);
+    assert.deepEqual(markers, [{ point: { lat: 37.3, lng: -121.9 }, label: '<Desk>' }]);
+    itemMap.update([]);
+    assert.equal(markers.length, 0);
+    assert.equal(createItemMap({}, [], null), null);
+  } finally { globalThis.document = originalDocument; }
 });
