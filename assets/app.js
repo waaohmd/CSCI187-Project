@@ -1,4 +1,4 @@
-import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSchedule, lastMessagePreview, localDateString, localTimeString, messageSenderName, openHelpPosts, postsOwnedBy, saveConversationInList, savePostInCollection, shouldSendMessageOnKey, splitSearchMatches, verificationReminder } from './marketplace.js';
+import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSchedule, lastMessagePreview, localDateString, localTimeString, messageSenderName, openHelpPosts, postsOwnedBy, saveConversationInList, savePostInCollection, shouldSendMessageOnKey, splitSearchMatches, verificationReminder, displayPostPhotos } from './marketplace.js';
 import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './route-map.js';
 
 (() => {
@@ -125,7 +125,7 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
 
   function hideEmptyState() { elements.empty.hidden = true; }
 
-  const listingPhoto = item => safePhoto(item.photos?.[0] || DEFAULT_PHOTO);
+  const listingPhoto = item => safePhoto(displayPostPhotos(item, 'listings')[0] || DEFAULT_PHOTO);
 
   function listingCard(item) {
     const sold = item.status === 'sold';
@@ -153,10 +153,11 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
   }
 
   function helpCard(post) {
+    const photo = displayPostPhotos(post, 'help')[0];
     const respondButton = canRespondToPost(post, state.user)
       ? `<button class="button primary" data-action="respond" data-resource="help" data-id="${escapeHtml(post.id)}">Respond</button>`
       : '';
-    return `<article class="help-card${post.photos?.[0] ? ' has-photo' : ''}" role="link" tabindex="0" data-detail-resource="help" data-detail-id="${escapeHtml(post.id)}">
+    return `<article class="help-card${photo ? ' has-photo' : ''}" role="link" tabindex="0" data-detail-resource="help" data-detail-id="${escapeHtml(post.id)}">
       <div class="help-main">
         <div class="help-header">
           <div><h2>${escapeHtml(post.title)}</h2><span class="badge">${escapeHtml(post.type)}</span></div>
@@ -165,7 +166,7 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
         <p class="help-details">${escapeHtml(post.details)}</p>
         ${personLine(post.owner, 'Posted by')}
       </div>
-      ${post.photos?.[0] ? `<img class="help-photo" src="${escapeHtml(safePhoto(post.photos[0]))}" alt="${escapeHtml(post.title)}">` : ''}
+      ${photo ? `<img class="help-photo" src="${escapeHtml(safePhoto(photo))}" alt="${escapeHtml(post.title)}">` : ''}
       <aside class="help-side">
         <span class="offer">${money(post.offer)}</span>
         <span class="offer-label">cash offer</span>
@@ -456,7 +457,8 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
 
   function openListingDetails(item) {
     const seller = item.owner;
-    const photos = (item.photos?.length ? item.photos : [DEFAULT_PHOTO])
+    const listingPhotos = displayPostPhotos(item, 'listings');
+    const photos = (listingPhotos.length ? listingPhotos : [DEFAULT_PHOTO])
       .map(photo => `<img src="${escapeHtml(safePhoto(photo))}" alt="${escapeHtml(item.name)}">`).join('');
     elements.detailTitle.textContent = item.name;
     elements.detailBody.innerHTML = `<div class="detail-photos">${photos}</div>
@@ -505,7 +507,8 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
 
   function openHelpDetails(post) {
     elements.detailTitle.textContent = post.title;
-    const photo = post.photos?.[0] ? `<div class="detail-photos"><img src="${escapeHtml(safePhoto(post.photos[0]))}" alt="${escapeHtml(post.title)}"></div>` : '';
+    const image = displayPostPhotos(post, 'help')[0];
+    const photo = image ? `<div class="detail-photos"><img src="${escapeHtml(safePhoto(image))}" alt="${escapeHtml(post.title)}"></div>` : '';
     elements.detailBody.innerHTML = `${photo}<div class="badges"><span class="badge">${escapeHtml(post.type)}</span>${statusBadge(post.status)}</div>
       ${routeHtml(post.from_location, post.to_location)}<p>${escapeHtml(post.details)}</p>
       <p>${escapeHtml(dateTime(post.date, post.time))} · ${money(post.offer)} offer</p>

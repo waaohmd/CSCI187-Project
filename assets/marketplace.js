@@ -74,6 +74,28 @@ export function categoryLabel(listing) {
 
 const pad = value => String(value).padStart(2, '0');
 
+const sampleListingPhotos = {
+  lst_1001: ['assets/mini-fridge.svg', 'assets/sample-photos/mini-fridge.jpg'],
+  lst_1002: ['assets/desk.svg', 'assets/sample-photos/desk.jpg'],
+  lst_1003: ['assets/chair.svg', 'assets/sample-photos/chair.jpg']
+};
+const sampleHelpPhotos = {
+  hlp_2001: 'assets/sample-photos/moving-desk.jpg',
+  hlp_2002: 'assets/sample-photos/moving-fridge.jpg'
+};
+
+export function displayPostPhotos(post, resource) {
+  const photos = post.photos || [];
+  if (resource === 'help' && photos.length === 0 && Object.hasOwn(sampleHelpPhotos, post.id)) {
+    return [sampleHelpPhotos[post.id]];
+  }
+  if (resource === 'listings' && Object.hasOwn(sampleListingPhotos, post.id)) {
+    const [illustration, photo] = sampleListingPhotos[post.id];
+    return photos.map(source => source === illustration ? photo : source);
+  }
+  return photos;
+}
+
 export function verificationReminder(user) {
   if (!user || user.verified) return '';
   const folderReminder = 'If you don’t see it, check your spam or junk folder.';
