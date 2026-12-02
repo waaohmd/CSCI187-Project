@@ -78,6 +78,21 @@ function allowedValue(array $data, string $key, array $allowedValues, string $la
     return $value;
 }
 
+function validateEstimates(array $data, string $resource): array
+{
+    $weight = $data['weight_lb'] ?? null;
+    $duration = $data['duration_minutes'] ?? null;
+    if ($weight !== null && $weight !== '') {
+        $weight = filter_var($weight, FILTER_VALIDATE_FLOAT);
+        if ($weight === false || !is_finite((float) $weight) || $weight <= 0 || $weight > 10000) throw new ValidationError('weight_lb', 'Enter a valid estimated weight.');
+    } else $weight = null;
+    if ($resource === 'help' && $duration !== null && $duration !== '') {
+        $duration = filter_var($duration, FILTER_VALIDATE_INT);
+        if ($duration === false || $duration < 1 || $duration > 10080) throw new ValidationError('duration_minutes', 'Enter a valid estimated time.');
+    } else $duration = null;
+    return ['weight_lb' => $weight, 'duration_minutes' => $duration];
+}
+
 function validatedPhotos(array $data): array
 {
     $photos = $data['photos'] ?? [];

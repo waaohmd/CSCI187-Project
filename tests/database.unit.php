@@ -85,12 +85,15 @@ try {
     $database = openSeededDatabase($seedFile);
     checkSame(4, countRows($seedFile, 'users'), 'A new database should load the sample users');
     checkSame(3, countRows($seedFile, 'listings'), 'A new database should load the sample listings');
+    checkSame(3, countRows($seedFile, 'help_posts'), 'A new database should load the moving requests');
+    checkSame(6, countRows($seedFile, 'post_estimates'), 'Each new post has an estimate');
+    checkSame(6, countRows($seedFile, 'post_map_points'), 'Each new post has a map location');
     checkSame(2, countRows($seedFile, 'messages'), 'A new database should load the sample conversation');
 
-    execute($database, "DELETE FROM listings WHERE id = 'lst_1001'");
+    execute($database, "DELETE FROM listings WHERE id = 'lst_campus_fridge'");
     openSeededDatabase($seedFile);
     checkSame(2, countRows($seedFile, 'listings'), 'Reopening should not reload sample data or undo a deletion');
-    checkSame(0, countRows($seedFile, 'listing_photos', 'listing_id = ?', ['lst_1001']), 'Deleting a listing should cascade to its photos');
+    checkSame(0, countRows($seedFile, 'listing_photos', 'listing_id = ?', ['lst_campus_fridge']), 'Deleting a listing should cascade to its photos');
     checkSame(
         null,
         reopenWithoutCache($seedFile)->query("SELECT listing_id FROM conversations WHERE id = 'cnv_3001'")->fetchColumn(),

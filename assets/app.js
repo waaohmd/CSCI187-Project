@@ -1,5 +1,5 @@
-import { canRespondToPost, categoryLabel, fillPostForm, filterListings, isPastSchedule, lastMessagePreview, localDateString, localTimeString, messageSenderName, openHelpPosts, postsOwnedBy, saveConversationInList, savePostInCollection, shouldSendMessageOnKey, splitSearchMatches, verificationReminder, displayPostPhotos } from './marketplace.js';
-import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './route-map.js';
+import { canRespondToPost, categoryLabel, fillPostForm, filterListings, filterHelpPosts, filterByRanges, filterByPresets, sortByEstimate, isPastSchedule, lastMessagePreview, localDateString, localTimeString, messageSenderName, openHelpPosts, postsOwnedBy, saveConversationInList, savePostInCollection, shouldSendMessageOnKey, splitSearchMatches, verificationReminder, displayPostPhotos } from './marketplace.js';
+import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicker, sampleLocationPoint } from './route-map.js';
 
 (() => {
   'use strict';
@@ -14,8 +14,11 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
   let helpPicker = null;
   let helpPoints = { pickup: null, dropoff: null };
   let helpPhotos = [];
+  let itemMap = null;
+  let listingPicker = null;
+  let listingPoint = null;
   const elements = {
-    title: $('#page-title'), description: $('#page-description'), pageIcon: $('#page-icon'), dialog: $('#post-dialog'),
+    title: $('#page-title'), dialog: $('#post-dialog'),
     listingForm: $('#listing-form'), helpForm: $('#help-form'), formTitle: $('#form-title'),
     listingGrid: $('#listing-grid'), helpList: $('#help-list'), myListings: $('#my-listings'),
     myHelp: $('#my-help'), summary: $('#mine-summary'), empty: $('#empty-state'),
@@ -83,11 +86,11 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
   const STATUS_LABELS = { available: 'Available', sold: 'Sold', open: 'Open', closed: 'Closed' };
   const AVATAR_COLORS = ['#2457d6', '#d9480f', '#2b8a3e', '#7048e8', '#c2255c', '#0b7285'];
   const VIEW_HEADINGS = {
-    marketplace: { icon: '🛍️', title: 'Items for sale', description: 'Buy used items from students nearby.' },
-    help: { icon: '🚚', title: 'Moving and delivery help', description: 'Post a route and cash offer, or earn money helping another student.' },
-    mine: { icon: '🗂️', title: 'My posts', description: 'Edit, remove, or mark your listings as sold.' },
-    messages: { icon: '💬', title: 'Messages', description: 'Chat with buyers, sellers, and movers, and agree on locations.' },
-    profile: { icon: '🙂', title: 'My profile', description: 'Other students see your profile and listings.' }
+    marketplace: { title: 'Items for sale' },
+    help: { title: 'Moving and delivery help' },
+    mine: { title: 'My posts' },
+    messages: { title: 'Messages' },
+    profile: { title: 'My profile' }
   };
 
   const cssSlug = value => String(value).toLowerCase().replace(/[^a-z]+/g, '-');
@@ -111,7 +114,12 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
 
   const verificationBadge = user => user?.verified ? '<span class="badge verified">Email verified</span>' : '';
 
-  const personLine = (user, role) => `<div class="person"><button type="button" class="profile-link" data-profile-id="${escapeHtml(user?.id ?? '')}">${avatar(user)}<span><span class="person-name">${escapeHtml(user?.name ?? 'Unknown student')} ${verificationBadge(user)}</span><span class="person-role">${escapeHtml(role)}</span></span></button></div>`;
+  const SAMPLE_SELLER_RATINGS = { usr_hue: 4.2, usr_taylor: 4.5, usr_amara: 4.8 };
+  const personLine = (user, role) => {
+    const rating = role === 'Seller' ? SAMPLE_SELLER_RATINGS[user?.id] : null;
+    const sampleRating = rating ? `<span class="sample-rating" title="Seller rating">${'★'.repeat(Math.round(rating))} (${rating.toFixed(1)})</span>` : '';
+    return `<div class="person"><button type="button" class="profile-link" data-profile-id="${escapeHtml(user?.id ?? '')}">${avatar(user)}<span><span class="person-name">${escapeHtml(user?.name ?? 'Unknown student')} ${sampleRating} ${verificationBadge(user)}</span><span class="person-role">${escapeHtml(role)}</span></span></button></div>`;
+  };
 
   function emptyStateHtml({ icon, title, text, action }) {
     const button = action ? `<button class="button primary" ${action.attribute}>${escapeHtml(action.label)}</button>` : '';
@@ -139,6 +147,7 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
         <h2>${highlightSearch(item.name)}</h2>
         <div class="badges"><span class="badge category-${cssSlug(item.category)}"><span aria-hidden="true">${CATEGORY_ICONS[item.category] ?? '📦'}</span> ${highlightSearch(categoryLabel(item))}</span><span class="badge condition">${escapeHtml(item.condition)}</span></div>
         <p class="description">${highlightSearch(item.description)}</p>
+        ${item.weight_lb != null ? `<p>Estimated weight: ${escapeHtml(item.weight_lb)} lb</p>` : ''}
         <p class="location"><span aria-hidden="true">📍</span> ${highlightSearch(item.location)}</p>
         ${personLine(item.owner, 'Seller')}
       </div>
@@ -164,6 +173,7 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
         </div>
         ${routeHtml(post.from_location, post.to_location)}
         <p class="help-details">${escapeHtml(post.details)}</p>
+        ${estimateDetails(post)}
         ${personLine(post.owner, 'Posted by')}
       </div>
       ${photo ? `<img class="help-photo" src="${escapeHtml(safePhoto(photo))}" alt="${escapeHtml(post.title)}">` : ''}
@@ -208,13 +218,32 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
 
   const emptyListHtml = (text, formType, label) => `<div class="empty-inline"><p>${escapeHtml(text)}</p><button class="small-button" data-open-form="${formType}">${escapeHtml(label)}</button></div>`;
 
-  function renderMarketplace() {
-    const items = filterListings(state.listings, {
-      query: elements.search.value,
-      category: elements.category.value,
-      condition: elements.condition.value
+  function estimateDetails(post) {
+    const details = [];
+    if (post.weight_lb != null) details.push(`Estimated weight: ${escapeHtml(post.weight_lb)} lb`);
+    if (post.duration_minutes != null) details.push(`Estimated time: ${escapeHtml(post.duration_minutes)} min`);
+    return details.length ? `<p>${details.join(' · ')}</p>` : '';
+  }
+
+  function marketplaceItems() {
+    const items = filterListings(state.listings, { query: elements.search.value, category: elements.category.value, condition: elements.condition.value });
+    const filtered = filterByRanges(items, [
+      { field: 'weight_lb', min: $('#listing-min-weight').value, max: $('#listing-max-weight').value }
+    ]);
+    return sortByEstimate(filterByPresets(filterByPresets(filtered, 'price', selectedPresets('listing-price-preset')), 'weight_lb', selectedPresets('listing-weight-preset')), 'price', $('#price-sort').value);
+  }
+
+  function selectedPresets(name) {
+    return $$(`input[name="${name}"]:checked`).map(input => {
+      const [min, max] = input.value.split(':');
+      return { min, max };
     });
+  }
+
+  function renderMarketplace() {
+    const items = marketplaceItems();
     elements.listingGrid.innerHTML = items.map(listingCard).join('');
+    itemMap?.update(items);
     if (items.length > 0) hideEmptyState();
     else if (state.listings.length > 0) showEmptyState({ icon: '🔍', title: 'No items match your search', text: 'Try a different word, or clear the filters to see everything.', action: { label: 'Clear filters', attribute: 'data-clear-filters' } });
     else showEmptyState({ icon: '🛋️', title: 'No items for sale yet', text: 'Be the first to list something you no longer need.', action: { label: 'List an item', attribute: 'data-open-form="listing"' } });
@@ -222,14 +251,25 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
 
   function clearFilters() {
     elements.search.value = ''; elements.category.value = 'all'; elements.condition.value = 'all';
+    ['listing-min-weight', 'listing-max-weight'].forEach(id => { $(`#${id}`).value = ''; });
+    $$('#marketplace-view input[type="checkbox"]').forEach(input => { input.checked = false; });
+    $('#price-sort').value = 'newest';
     renderMarketplace();
   }
 
   function renderHelp() {
-    const helpPosts = openHelpPosts(state.help_posts);
+    let helpPosts = filterByRanges(filterHelpPosts(openHelpPosts(state.help_posts), $('#help-search').value, $('#help-type-filter').value), [
+      { field: 'offer', min: $('#help-min-offer').value, max: $('#help-max-offer').value },
+      { field: 'weight_lb', min: $('#help-min-weight').value, max: $('#help-max-weight').value },
+      { field: 'duration_minutes', min: $('#help-min-time').value, max: $('#help-max-time').value }
+    ]);
+    for (const [field, name] of [['offer', 'help-offer-preset'], ['weight_lb', 'help-weight-preset'], ['duration_minutes', 'help-time-preset']]) {
+      helpPosts = filterByPresets(helpPosts, field, selectedPresets(name));
+    }
+    helpPosts = sortByEstimate(helpPosts, 'duration_minutes', $('#help-sort').value);
     elements.helpList.innerHTML = helpPosts.map(helpCard).join('');
     if (helpPosts.length > 0) hideEmptyState();
-    else showEmptyState({ icon: '🚚', title: 'No open help requests', text: 'Need a hand moving something? Post a route and a cash offer.', action: { label: 'Post moving help', attribute: 'data-open-form="help"' } });
+    else showEmptyState({ icon: '🚚', title: 'No matching help requests', text: 'Try changing your filters or post a request.', action: { label: 'Post moving help', attribute: 'data-open-form="help"' } });
   }
 
   const summaryTile = (icon, count, label) => `<div class="summary-tile"><span class="summary-icon" aria-hidden="true">${icon}</span><div><strong>${count}</strong><span>${label}</span></div></div>`;
@@ -268,6 +308,12 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
     elements.conversationPanel.hidden = !conversation;
     if (!conversation) return;
     elements.conversationHeading.innerHTML = `<h2>${escapeHtml(conversation.post_title)}</h2>${personLine(conversation.other_user, 'Chatting with')}`;
+    const ratingArea = $('#mover-rating');
+    if (conversation.can_rate_mover) {
+      ratingArea.innerHTML = `<p>Rate this responder after your completed request:</p><div class="rating-stars" role="group" aria-label="Rate mover">${[1, 2, 3, 4, 5].map(stars => `<button type="button" data-rate-stars="${stars}" aria-label="Rate ${stars} out of 5 stars">★</button>`).join('')}</div>`;
+    } else if (conversation.mover_rating != null && state.user.id === conversation.owner_id) {
+      ratingArea.textContent = `Your rating: ${conversation.mover_rating} / 5 stars`;
+    } else ratingArea.textContent = '';
     elements.messageList.innerHTML = conversation.messages.map(message => messageBubble(message, conversation)).join('');
     elements.messageList.scrollTop = elements.messageList.scrollHeight;
     if (elements.locationsForm.contains(document.activeElement)) return;
@@ -289,7 +335,8 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
 
   function renderProfile() {
     const form = elements.profileForm;
-    elements.profileStatus.innerHTML = `<div class="profile-header">${avatar(state.user)}<div><strong>${escapeHtml(state.user.name)}</strong> ${verificationBadge(state.user)}<p class="meta">${escapeHtml(state.user.email)}</p>${state.user.verified ? '' : '<p class="meta">Verify your email using the link we send when you sign in.</p>'}</div></div>`;
+    const rating = state.user.mover_rating == null ? 'No mover ratings yet' : `★ ${Number(state.user.mover_rating).toFixed(1)} / 5 (${state.user.mover_rating_count} ratings)`;
+    elements.profileStatus.innerHTML = `<div class="profile-header">${avatar(state.user)}<div><strong>${escapeHtml(state.user.name)}</strong> ${verificationBadge(state.user)}<p class="meta">${escapeHtml(state.user.email)}</p><p>${escapeHtml(rating)}</p>${state.user.verified ? '' : '<p class="meta">Verify your email using the link we send when you sign in.</p>'}</div></div>`;
     ['name', 'residence', 'bio'].forEach(field => { form.elements[field].value = state.user[field]; });
     elements.profileListings.innerHTML = profileListingsHtml(state.user.id);
     hideEmptyState();
@@ -305,7 +352,8 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
     if (!userId) return;
     try {
       const user = await request('profile', { id: userId });
-      elements.profileContent.innerHTML = `${personLine(user, 'Student')}${user.residence ? `<p>${escapeHtml(user.residence)}</p>` : ''}${user.bio ? `<p>${escapeHtml(user.bio)}</p>` : ''}${profileListingsHtml(user.id)}`;
+      const rating = user.mover_rating == null ? 'No mover ratings yet' : `★ ${Number(user.mover_rating).toFixed(1)} / 5 (${user.mover_rating_count} ratings)`;
+      elements.profileContent.innerHTML = `${personLine(user, 'Student')}<p>${escapeHtml(rating)}</p>${user.residence ? `<p>${escapeHtml(user.residence)}</p>` : ''}${user.bio ? `<p>${escapeHtml(user.bio)}</p>` : ''}${profileListingsHtml(user.id)}`;
       if (elements.detailDialog.open) elements.detailDialog.close();
       if (!elements.profileDialog.open) elements.profileDialog.showModal();
     } catch (error) { showToast(error.message, true); }
@@ -334,9 +382,15 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
     $$('.view-panel').forEach(panel => panel.hidden = panel.id !== `${view}-view`);
     $$('.nav-button').forEach(button => button.classList.toggle('active', button.dataset.view === view));
     const heading = VIEW_HEADINGS[view];
-    elements.pageIcon.textContent = heading.icon;
-    elements.title.textContent = heading.title; elements.description.textContent = heading.description;
+    elements.title.textContent = heading.title;
     renderAll();
+    if (view === 'profile') {
+      request('profile', { id: state.user.id }).then(profile => {
+        if (state.user?.id !== profile.id) return;
+        state.user = { ...state.user, mover_rating: profile.mover_rating, mover_rating_count: profile.mover_rating_count };
+        if (state.view === 'profile') renderProfile();
+      }).catch(error => showToast(error.message, true));
+    }
   }
 
   function openForm(type, item = null) {
@@ -347,6 +401,10 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
     const form = listing ? elements.listingForm : elements.helpForm;
     fillPostForm(form, item);
     if (listing) {
+      listingPicker?.destroy(); listingPicker = null;
+      $('#listing-pin-panel').open = false;
+      listingPoint = item?.map_points ? pointsForPost(item, 'listings').pickup : null;
+      $('#listing-pin-status').textContent = listingPoint ? 'Pickup selected.' : 'Click the map to select pickup.';
       state.photos = [...(item?.photos || [])]; renderPhotoPreview();
       $('#listing-submit').textContent = item ? 'Save changes' : 'Publish listing';
     } else {
@@ -464,6 +522,7 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
     elements.detailBody.innerHTML = `<div class="detail-photos">${photos}</div>
       <div class="card-line"><div class="badges">${categoryBadge(item)}<span class="badge condition">${escapeHtml(item.condition)}</span>${statusBadge(item.status)}</div><span class="price">${money(item.price)}</span></div>
       <p class="detail-description">${escapeHtml(item.description)}</p>
+      ${estimateDetails(item)}
       <p class="location">${iconLabel('📍', `Pickup at ${item.location}`)}</p>
       <div class="seller-card">${personLine(seller, 'Seller')}
         ${seller?.residence ? `<p class="meta">🏠 Lives at ${escapeHtml(seller.residence)}</p>` : ''}
@@ -511,6 +570,7 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
     const photo = image ? `<div class="detail-photos"><img src="${escapeHtml(safePhoto(image))}" alt="${escapeHtml(post.title)}"></div>` : '';
     elements.detailBody.innerHTML = `${photo}<div class="badges"><span class="badge">${escapeHtml(post.type)}</span>${statusBadge(post.status)}</div>
       ${routeHtml(post.from_location, post.to_location)}<p>${escapeHtml(post.details)}</p>
+      ${estimateDetails(post)}
       <p>${escapeHtml(dateTime(post.date, post.time))} · ${money(post.offer)} offer</p>
       ${personLine(post.owner, 'Posted by')}${publishedMapMarkup()}
       ${canRespondToPost(post, state.user) ? `<div class="form-actions"><button class="button primary" data-action="respond" data-resource="help" data-id="${escapeHtml(post.id)}">Respond</button></div>` : ''}`;
@@ -621,6 +681,7 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
     const data = formObject(elements.listingForm); delete data.id; delete data.photos;
     if (data.category !== 'Other') delete data.category_detail;
     data.price = Number(data.price); data.photos = state.photos;
+    if (listingPoint) data.map_points = { pickup_lat: listingPoint.lat, pickup_lng: listingPoint.lng };
     const id = elements.listingForm.elements.id.value;
     try {
       const saved = await request('listings', { method: id ? 'PUT' : 'POST', id, data });
@@ -701,6 +762,14 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
   }
 
   document.addEventListener('click', event => {
+    const rating = event.target.closest('[data-rate-stars]');
+    if (rating) {
+      rating.disabled = true;
+      request('conversations', { method: 'POST', id: state.activeConversationId, action: 'rate', data: { stars: Number(rating.dataset.rateStars) } })
+        .then(conversation => { state.conversations = saveConversationInList(state.conversations, conversation); renderMessages(); showToast('Rating saved.'); })
+        .catch(error => { rating.disabled = false; showToast(error.message, true); });
+      return;
+    }
     const profile = event.target.closest('[data-profile-id]');
     if (profile) { openUserProfile(profile.dataset.profileId); return; }
     const view = event.target.closest('[data-view]'); if (view) setView(view.dataset.view);
@@ -728,6 +797,28 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
   elements.search.addEventListener('input', renderMarketplace);
   elements.category.addEventListener('change', renderMarketplace);
   elements.condition.addEventListener('change', renderMarketplace);
+  ['price-sort', 'listing-min-weight', 'listing-max-weight'].forEach(id => $(`#${id}`).addEventListener('input', renderMarketplace));
+  ['help-search', 'help-type-filter', 'help-sort', 'help-min-offer', 'help-max-offer', 'help-min-weight', 'help-max-weight', 'help-min-time', 'help-max-time'].forEach(id => $(`#${id}`).addEventListener('input', renderHelp));
+  $$('#marketplace-view input[type="checkbox"]').forEach(input => input.addEventListener('change', renderMarketplace));
+  $$('#help-view input[type="checkbox"]').forEach(input => input.addEventListener('change', renderHelp));
+  $('#clear-help-filters').addEventListener('click', () => {
+    ['help-search', 'help-min-offer', 'help-max-offer', 'help-min-weight', 'help-max-weight', 'help-min-time', 'help-max-time'].forEach(id => { $(`#${id}`).value = ''; });
+    $('#help-type-filter').value = 'all'; $('#help-sort').value = 'newest';
+    $$('#help-view input[type="checkbox"]').forEach(input => { input.checked = false; });
+    renderHelp();
+  });
+  $('#marketplace-map-panel').addEventListener('toggle', event => {
+    if (!event.target.open) return;
+    if (!itemMap) itemMap = createItemMap($('#marketplace-map'), marketplaceItems());
+    if (!itemMap) $('#marketplace-map-status').textContent = 'The map could not load.';
+    else requestAnimationFrame(() => itemMap.refresh());
+  });
+  $('#listing-pin-panel').addEventListener('toggle', event => {
+    if (!event.target.open) return;
+    if (!listingPicker) listingPicker = createPickupPicker($('#listing-pin-map'), listingPoint, point => { listingPoint = point; $('#listing-pin-status').textContent = 'Pickup selected.'; });
+    if (!listingPicker) $('#listing-pin-status').textContent = 'The map could not load.';
+    else requestAnimationFrame(() => listingPicker.refresh());
+  });
   elements.photoInput.addEventListener('change', event => readPhotos(event.target.files));
   $('#help-photo').addEventListener('change', async event => {
     const file = event.target.files[0];

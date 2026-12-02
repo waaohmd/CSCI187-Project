@@ -14,6 +14,40 @@ export function sampleLocationPoint(location) {
   return SAMPLE_LOCATIONS[String(location ?? '').trim().toLowerCase()] ?? null;
 }
 
+export function createItemMap(element, items, leaflet = globalThis.L) {
+  if (!leaflet) return null;
+  const map = leaflet.map(element).setView(SCU_CAMPUS, 15);
+  leaflet.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' }).addTo(map);
+  const markers = leaflet.layerGroup().addTo(map);
+  function update(itemsToShow) {
+    markers.clearLayers();
+    for (const item of itemsToShow) {
+      const point = item.map_points ? { lat: Number(item.map_points.pickup_lat), lng: Number(item.map_points.pickup_lng) } : sampleLocationPoint(item.location);
+      if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng)) continue;
+      const label = document.createElement('span');
+      label.textContent = item.name;
+      leaflet.marker(point).bindTooltip(label, { permanent: true, direction: 'top' }).addTo(markers);
+    }
+  }
+  update(items);
+  return { update, refresh: () => map.invalidateSize() };
+}
+
+export function createPickupPicker(element, initialPoint, onChange, leaflet = globalThis.L) {
+  if (!leaflet) return null;
+  const map = leaflet.map(element).setView(initialPoint || SCU_CAMPUS, initialPoint ? 17 : 15);
+  leaflet.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' }).addTo(map);
+  let marker = null;
+  function place(point) {
+    if (marker) map.removeLayer(marker);
+    marker = leaflet.marker(point).addTo(map);
+    onChange({ lat: point.lat, lng: point.lng });
+  }
+  if (initialPoint) place(initialPoint);
+  map.on('click', event => place(event.latlng));
+  return { refresh: () => map.invalidateSize(), destroy: () => map.remove() };
+}
+
 export function straightLineDistanceKm(first, second) {
   const radians = degrees => degrees * Math.PI / 180;
   const latitudeDelta = radians(second.lat - first.lat);

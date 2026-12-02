@@ -13,10 +13,15 @@ A web app for SCU students to buy and sell used items, request moving and delive
 - View listing and moving-help details, and open student profiles with current listings and sold history.
 - Add a profile photo; uploaded images must be at least 200 × 200 pixels.
 - Create, edit, close, and remove moving or delivery requests.
+- Add estimated item weights and moving-request completion times; filter listings and requests by their estimates and sort requests by time or listings by price.
+- View available listings with saved pickup coordinates on the marketplace map.
+- After closing a help request, rate a responder from the conversation with one to five stars. Mover profiles show the average and number of ratings.
 - Respond to listings and help posts, chat with other students, and agree on pickup and drop-off locations.
 - View the straight-line distance between mapped pickup and drop-off locations.
 
 Open a listing or moving-help post and select **View locations on map**. When both coordinates are available, the map displays the straight-line distance without pins. Maps use OpenStreetMap tiles and need an internet connection. The bundled campus examples use approximate building locations; other written locations need coordinates before distance can be calculated.
+
+The marketplace map shows listings that have a pickup point; sellers can choose a point in the listing form. Estimates are optional, and filtering by an estimate excludes posts that do not have one. A rating is linked to a customer's conversation with a responder; the app does not verify that the responder completed the work.
 
 ## Hosting
 

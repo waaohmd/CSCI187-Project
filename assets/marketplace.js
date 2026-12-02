@@ -23,6 +23,42 @@ export function filterListings(listings, { query = '', category = 'all', conditi
   });
 }
 
+export function sortByEstimate(items, field, order) {
+  if (order === 'newest') return [...items];
+  const direction = order === 'high' || order === 'longest' ? -1 : 1;
+  return [...items].sort((a, b) => {
+    const aMissing = a[field] == null || a[field] === '';
+    const bMissing = b[field] == null || b[field] === '';
+    if (aMissing || bMissing) return aMissing === bMissing ? 0 : aMissing ? 1 : -1;
+    return (Number(a[field]) - Number(b[field])) * direction;
+  });
+}
+
+export function filterByRanges(items, ranges) {
+  return items.filter(item => ranges.every(({ field, min, max }) => {
+    if (min === '' && max === '') return true;
+    if (item[field] == null || item[field] === '') return false;
+    const value = Number(item[field]);
+    return Number.isFinite(value) && (min === '' || value >= Number(min)) && (max === '' || value <= Number(max));
+  }));
+}
+
+export function filterByPresets(items, field, ranges) {
+  if (ranges.length === 0) return [...items];
+  return items.filter(item => {
+    if (item[field] == null || item[field] === '') return false;
+    const value = Number(item[field]);
+    return Number.isFinite(value) && ranges.some(({ min, max }) =>
+      (min === '' || value >= Number(min)) && (max === '' || value <= Number(max)));
+  });
+}
+
+export function filterHelpPosts(posts, query, type) {
+  const search = query.trim().toLowerCase();
+  return posts.filter(post => (type === 'all' || post.type === type) &&
+    (!search || `${post.title} ${post.details} ${post.from_location} ${post.to_location}`.toLowerCase().includes(search)));
+}
+
 export function savePostInCollection(posts, savedPost, editedPostId = '') {
   if (!editedPostId) return [savedPost, ...posts];
   return posts.map(post => post.id === editedPostId ? savedPost : post);

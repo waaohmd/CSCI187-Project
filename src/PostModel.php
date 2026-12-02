@@ -14,6 +14,7 @@ use function CampusMarketplace\Domain\assertPostOwned;
 use function CampusMarketplace\Domain\publicUser;
 use function CampusMarketplace\Domain\validateHelpPost;
 use function CampusMarketplace\Domain\validateListing;
+use function CampusMarketplace\Domain\validateEstimates;
 use function CampusMarketplace\Persistence\execute;
 use function CampusMarketplace\Persistence\fetchAll;
 use function CampusMarketplace\Persistence\fetchOne;
@@ -80,6 +81,8 @@ function withMapPoints(PDO $database, string $resource, array $posts): array
 {
     foreach ($posts as &$post) {
         $post['map_points'] = fetchOne($database, 'SELECT pickup_lat, pickup_lng, dropoff_lat, dropoff_lng FROM post_map_points WHERE post_id = ? AND post_type = ?', [$post['id'], $resource]);
+        $estimate = fetchOne($database, 'SELECT weight_lb, duration_minutes FROM post_estimates WHERE post_id = ? AND post_type = ?', [$post['id'], $resource]);
+        $post = [...$post, 'weight_lb' => $estimate['weight_lb'] ?? null, 'duration_minutes' => $estimate['duration_minutes'] ?? null];
     }
     return $posts;
 }
@@ -114,6 +117,12 @@ function saveMapPoints(PDO $database, string $resource, string $postId, ?array $
 {
     execute($database, 'DELETE FROM post_map_points WHERE post_id = ? AND post_type = ?', [$postId, $resource]);
     if ($points !== null) insertRow($database, 'post_map_points', ['post_id' => $postId, 'post_type' => $resource, ...$points]);
+}
+
+function saveEstimates(PDO $database, string $resource, string $postId, array $estimates): void
+{
+    execute($database, 'DELETE FROM post_estimates WHERE post_id = ? AND post_type = ?', [$postId, $resource]);
+    insertRow($database, 'post_estimates', ['post_id' => $postId, 'post_type' => $resource, ...$estimates]);
 }
 
 function saveListingPhotos(PDO $database, string $listingId, array $photos): void
@@ -195,9 +204,10 @@ function createPost(string $databaseFile, string $resource, string $userId, arra
     $database = openDatabase($databaseFile);
     $post = validatedPost($resource, $data);
     $mapPoints = validatedMapPoints($data['map_points'] ?? null, $resource);
+    $estimates = validateEstimates($data, $resource);
     $postId = newId(RESOURCE_ID_PREFIXES[$resource]);
 
-    inTransaction($database, function () use ($database, $resource, $post, $postId, $userId, $mapPoints) {
+    inTransaction($database, function () use ($database, $resource, $post, $postId, $userId, $mapPoints, $estimates) {
         insertRow($database, RESOURCE_TABLES[$resource], [
             'id' => $postId,
             'owner_id' => $userId,
@@ -210,6 +220,7 @@ function createPost(string $databaseFile, string $resource, string $userId, arra
             saveHelpPhoto($database, $postId, $post['photos']);
         }
         saveMapPoints($database, $resource, $postId, $mapPoints);
+        saveEstimates($database, $resource, $postId, $estimates);
     });
 
     return postView($database, $resource, $postId);
@@ -220,6 +231,7 @@ function updatePost(string $databaseFile, string $resource, string $userId, stri
     $database = openDatabase($databaseFile);
     $existingPost = ownedPost($database, $resource, $postId, $userId, 'Post not found.');
     $post = validatedPost($resource, $data, $existingPost);
+    $estimates = validateEstimates([...$existingPost, ...$data], $resource);
     $hasMapPoints = array_key_exists('map_points', $data);
     $mapPoints = $hasMapPoints ? validatedMapPoints($data['map_points'], $resource) : ($existingPost['map_points'] ?? null);
     if (!$hasMapPoints && (($resource === 'listings' && $post['location'] !== $existingPost['location']) ||
@@ -227,7 +239,7 @@ function updatePost(string $databaseFile, string $resource, string $userId, stri
         $mapPoints = null;
     }
 
-    inTransaction($database, function () use ($database, $resource, $post, $postId, $mapPoints) {
+    inTransaction($database, function () use ($database, $resource, $post, $postId, $mapPoints, $estimates) {
         updateRow($database, RESOURCE_TABLES[$resource], $postId, [...postColumns($post), 'updated_at' => timestamp()]);
         if ($resource === 'listings') {
             saveListingPhotos($database, $postId, $post['photos']);
@@ -235,6 +247,7 @@ function updatePost(string $databaseFile, string $resource, string $userId, stri
             saveHelpPhoto($database, $postId, $post['photos']);
         }
         saveMapPoints($database, $resource, $postId, $mapPoints);
+        saveEstimates($database, $resource, $postId, $estimates);
     });
 
     return postView($database, $resource, $postId);
@@ -272,6 +285,7 @@ function removePost(string $databaseFile, string $resource, string $userId, stri
     // Photos are removed by ON DELETE CASCADE; conversations keep their post_title (ON DELETE SET NULL).
     inTransaction($database, function () use ($database, $resource, $postId): void {
         saveMapPoints($database, $resource, $postId, null);
+        execute($database, 'DELETE FROM post_estimates WHERE post_id = ? AND post_type = ?', [$postId, $resource]);
         execute($database, 'DELETE FROM ' . RESOURCE_TABLES[$resource] . ' WHERE id = ?', [$postId]);
     });
 

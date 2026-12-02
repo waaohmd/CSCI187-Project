@@ -100,14 +100,36 @@ function conversationView(PDO $database, array $conversation, string $userId): a
 
     // post_id is null once the post has been removed; post_title still names it.
     $postId = $conversation['listing_id'] ?? $conversation['help_post_id'];
+    $rating = fetchOne($database, 'SELECT stars FROM mover_ratings WHERE conversation_id = ?', [$conversation['id']]);
+    $helpPost = $conversation['help_post_id'] ? fetchOne($database, 'SELECT status FROM help_posts WHERE id = ?', [$conversation['help_post_id']]) : null;
     unset($conversation['listing_id'], $conversation['help_post_id']);
 
     return [
         ...$conversation,
         'post_id' => $postId,
+        'mover_rating' => $rating === null ? null : (int) $rating['stars'],
+        'can_rate_mover' => $conversation['post_type'] === 'help' && $conversation['owner_id'] === $userId && ($helpPost['status'] ?? '') === 'closed' && $rating === null,
         'other_user' => $otherUser === null ? null : publicUser($otherUser),
         'messages' => $messages,
     ];
+}
+
+function rateMover(string $databaseFile, string $userId, string $conversationId, array $data): array
+{
+    $database = openDatabase($databaseFile);
+    $conversation = participantConversation($database, $conversationId, $userId);
+    if ($conversation['post_type'] !== 'help' || $conversation['owner_id'] !== $userId) {
+        throw new \CampusMarketplace\Domain\OwnershipError('Only the customer can rate a mover.');
+    }
+    $post = $conversation['help_post_id'] ? findPost($database, 'help', $conversation['help_post_id']) : null;
+    if ($post === null || $post['status'] !== 'closed') throw new ValidationError('rating', 'Close the help request before rating the mover.');
+    $stars = filter_var($data['stars'] ?? null, FILTER_VALIDATE_INT);
+    if ($stars === false || $stars < 1 || $stars > 5) throw new ValidationError('stars', 'Choose one to five stars.');
+    if (fetchOne($database, 'SELECT stars FROM mover_ratings WHERE conversation_id = ?', [$conversationId]) !== null) {
+        throw new \CampusMarketplace\Domain\ConflictError('This mover has already been rated for this conversation.');
+    }
+    insertRow($database, 'mover_ratings', ['conversation_id' => $conversationId, 'customer_id' => $userId, 'mover_id' => $conversation['responder_id'], 'stars' => $stars, 'created_at' => timestamp()]);
+    return freshConversationView($database, $conversationId, $userId);
 }
 
 function participantConversation(PDO $database, string $conversationId, string $userId): array

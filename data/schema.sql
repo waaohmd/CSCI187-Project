@@ -85,6 +85,14 @@ CREATE TABLE IF NOT EXISTS help_post_photos (
     photo TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS post_estimates (
+    post_id TEXT NOT NULL,
+    post_type TEXT NOT NULL CHECK (post_type IN ('listings', 'help')),
+    weight_lb REAL CHECK (weight_lb > 0 AND weight_lb <= 10000),
+    duration_minutes INTEGER CHECK (duration_minutes > 0 AND duration_minutes <= 10080),
+    PRIMARY KEY (post_id, post_type)
+);
+
 -- A conversation is about exactly one listing or one help post. When that post is
 -- removed, the link becomes NULL and post_title keeps the conversation readable.
 CREATE TABLE IF NOT EXISTS conversations (
@@ -111,6 +119,15 @@ CREATE TABLE IF NOT EXISTS messages (
     sender_id       TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     body            TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 1000),
     created_at      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS mover_ratings (
+    conversation_id TEXT PRIMARY KEY REFERENCES conversations (id) ON DELETE CASCADE,
+    customer_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    mover_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+    created_at TEXT NOT NULL,
+    CHECK (customer_id <> mover_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_listings_owner ON listings (owner_id);

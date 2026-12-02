@@ -88,12 +88,14 @@ function findAccount(string $databaseFile, string $userId): ?array
 
 function getPublicProfile(string $databaseFile, string $userId): array
 {
-    $user = findUser(openDatabase($databaseFile), $userId);
+    $database = openDatabase($databaseFile);
+    $user = findUser($database, $userId);
     if ($user === null) {
         throw new NotFoundError('User not found.');
     }
 
-    return publicUser($user);
+    $rating = fetchOne($database, 'SELECT AVG(stars) AS average, COUNT(*) AS count FROM mover_ratings WHERE mover_id = ?', [$userId]);
+    return [...publicUser($user), 'mover_rating' => $rating['average'] === null ? null : (float) $rating['average'], 'mover_rating_count' => (int) $rating['count']];
 }
 
 function updateProfile(string $databaseFile, string $userId, array $data): array

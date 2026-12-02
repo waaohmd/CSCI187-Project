@@ -21,6 +21,7 @@ use function CampusMarketplace\Model\isKnownResource;
 use function CampusMarketplace\Model\listConversations;
 use function CampusMarketplace\Model\listPosts;
 use function CampusMarketplace\Model\registerUser;
+use function CampusMarketplace\Model\rateMover;
 use function CampusMarketplace\Model\removePost;
 use function CampusMarketplace\Model\respondToPost;
 use function CampusMarketplace\Model\sellListing;
@@ -125,6 +126,9 @@ function routeConversations(string $method, string $conversationId, string $acti
     }
     if ($method === 'POST' && $action === 'message') {
         respond(201, ['data' => sendMessage(DATABASE_FILE, $userId, $conversationId, requestBody())]);
+    }
+    if ($method === 'POST' && $action === 'rate') {
+        respond(201, ['data' => rateMover(DATABASE_FILE, $userId, $conversationId, requestBody())]);
     }
     if ($method === 'PUT' && $conversationId !== '') {
         respond(200, ['data' => updateMeetingLocations(DATABASE_FILE, $userId, $conversationId, requestBody())]);

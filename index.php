@@ -23,10 +23,9 @@ header('Content-Type: text/html; charset=utf-8');
       <button class="nav-button" data-view="help">Moving help</button>
       <button class="nav-button" data-view="mine">My posts</button>
       <button class="nav-button" data-view="messages">Messages</button>
-      <button class="nav-button" data-view="profile">Profile</button>
     </nav>
     <div class="account-actions">
-      <button type="button" id="account-name" class="account-name" data-view="profile" hidden></button>
+      <button type="button" id="account-name" class="account-name" data-view="profile" aria-label="Open your profile" hidden></button>
       <button class="button secondary" id="sign-in-button">Sign in</button>
       <button class="button secondary" id="sign-out-button" hidden>Sign out</button>
     </div>
@@ -40,28 +39,35 @@ header('Content-Type: text/html; charset=utf-8');
         <p id="verification-message">Open the verification link in your inbox. If you don’t see it, check your spam or junk folder.</p>
       </div>
     </section>
-    <div class="page-heading">
-      <span class="page-icon" id="page-icon" aria-hidden="true">🛍️</span>
-      <div><h1 id="page-title">Items for sale</h1><p id="page-description">Buy used items from students nearby.</p></div>
-    </div>
+    <h1 id="page-title" class="visually-hidden">Items for sale</h1>
 
     <section id="marketplace-view" class="view-panel">
-      <div class="marketplace-actions">
-        <button class="button primary" data-open-form="listing">List an item</button>
-      </div>
-      <div class="filters">
-        <label>Search<input id="search" type="search" placeholder="Try “desk”, “lamp”, or “West Hall”"></label>
+      <div class="browse-layout"><div class="browse-content">
+      <div class="browse-toolbar"><label class="browse-search">Search<input id="search" type="search" placeholder="Try “desk”, “lamp”, or “West Hall”"></label><button class="button primary" data-open-form="listing">List an item</button></div>
+      <details id="marketplace-map-panel" class="route-map-panel"><summary>View items on map</summary><div id="marketplace-map" class="route-map" aria-label="Map of available items"></div><p id="marketplace-map-status" role="status">Only items with map locations are shown.</p></details>
+      <div class="card-grid" id="listing-grid"></div></div>
+      <details class="filter-panel" open><summary>Filters</summary><div class="filters">
         <label>Category<select id="category-filter"><option value="all">All categories</option><option>Furniture</option><option>Appliances</option><option>Electronics</option><option>Clothing</option><option>School supplies</option><option>Other</option></select></label>
         <label>Condition<select id="condition-filter"><option value="all">Any condition</option><option>Like new</option><option>Good</option><option>Fair</option><option>Well loved</option></select></label>
-      </div>
-      <div class="card-grid" id="listing-grid"></div>
+        <label>Sort by<select id="price-sort"><option value="newest">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></label>
+        <details class="filter-group" name="listing-filter-group"><summary>Price</summary><fieldset><legend>Price presets</legend><label><input type="checkbox" name="listing-price-preset" value="0:10"> $0–$10</label><label><input type="checkbox" name="listing-price-preset" value="10:50"> $10–$50</label><label><input type="checkbox" name="listing-price-preset" value="50:100"> $50–$100</label><label><input type="checkbox" name="listing-price-preset" value="100:"> $100+</label></fieldset></details>
+        <details class="filter-group" name="listing-filter-group"><summary>Weight</summary><div class="filter-range"><label>Min weight (lb)<input id="listing-min-weight" type="number" min="0" step="0.01"></label><label>Max weight (lb)<input id="listing-max-weight" type="number" min="0" step="0.01"></label></div><fieldset><legend>Weight presets</legend><label><input type="checkbox" name="listing-weight-preset" value="0:25"> Up to 25 lb</label><label><input type="checkbox" name="listing-weight-preset" value="25:100"> 25–100 lb</label><label><input type="checkbox" name="listing-weight-preset" value="100:200"> 100–200 lb</label><label><input type="checkbox" name="listing-weight-preset" value="200:"> 200+ lb</label></fieldset></details>
+        <button type="button" class="button secondary" data-clear-filters>Clear filters</button>
+      </div></details></div>
     </section>
 
     <section id="help-view" class="view-panel" hidden>
-      <div class="marketplace-actions">
+      <div class="browse-layout"><div class="browse-content">
+      <div class="browse-toolbar">
+        <label class="browse-search">Search<input id="help-search" type="search" placeholder="Title, details, or location"></label>
         <button class="button primary" data-open-form="help">Post moving help</button>
       </div>
-      <div class="help-list" id="help-list"></div>
+      <div class="help-list" id="help-list"></div></div>
+      <details class="filter-panel" open><summary>Filters</summary><div class="filters"><label>Type<select id="help-type-filter"><option value="all">All types</option><option>Delivery</option><option>Moving &amp; lifting</option><option>Hauling</option><option>Driving</option></select></label><label>Sort by estimated time<select id="help-sort"><option value="newest">Newest</option><option value="shortest">Shortest first</option><option value="longest">Longest first</option></select></label>
+        <details class="filter-group" name="help-filter-group"><summary>Offer</summary><div class="filter-range"><label>Minimum offer ($)<input id="help-min-offer" type="number" min="0" step="0.01"></label><label>Maximum offer ($)<input id="help-max-offer" type="number" min="0" step="0.01"></label></div><fieldset><legend>Offer presets</legend><label><input type="checkbox" name="help-offer-preset" value="0:10"> $0–$10</label><label><input type="checkbox" name="help-offer-preset" value="10:50"> $10–$50</label><label><input type="checkbox" name="help-offer-preset" value="50:100"> $50–$100</label><label><input type="checkbox" name="help-offer-preset" value="100:"> $100+</label></fieldset></details>
+        <details class="filter-group" name="help-filter-group"><summary>Weight</summary><div class="filter-range"><label>Min weight (lb)<input id="help-min-weight" type="number" min="0" step="0.01"></label><label>Max weight (lb)<input id="help-max-weight" type="number" min="0" step="0.01"></label></div><fieldset><legend>Weight presets</legend><label><input type="checkbox" name="help-weight-preset" value="0:25"> Up to 25 lb</label><label><input type="checkbox" name="help-weight-preset" value="25:100"> 25–100 lb</label><label><input type="checkbox" name="help-weight-preset" value="100:200"> 100–200 lb</label><label><input type="checkbox" name="help-weight-preset" value="200:"> 200+ lb</label></fieldset></details>
+        <details class="filter-group" name="help-filter-group"><summary>Time</summary><div class="filter-range"><label>Min time (minutes)<input id="help-min-time" type="number" min="1" step="1"></label><label>Max time (minutes)<input id="help-max-time" type="number" min="1" step="1"></label></div><fieldset><legend>Time presets</legend><label><input type="checkbox" name="help-time-preset" value="0:30"> Up to 30 min</label><label><input type="checkbox" name="help-time-preset" value="30:60"> 30–60 min</label><label><input type="checkbox" name="help-time-preset" value="60:120"> 1–2 hours</label><label><input type="checkbox" name="help-time-preset" value="120:"> 2+ hours</label></fieldset></details><button type="button" class="button secondary" id="clear-help-filters">Clear filters</button>
+      </div></details></div>
     </section>
 
     <section id="mine-view" class="view-panel" hidden>
@@ -77,6 +83,7 @@ header('Content-Type: text/html; charset=utf-8');
         <div id="conversation-list" class="post-list"></div>
         <div id="conversation-panel" class="conversation-panel" hidden>
           <div id="conversation-heading"></div>
+          <div id="mover-rating"></div>
           <form id="locations-form" class="post-form">
             <p id="locations-owner-note" hidden>Only the post owner can change these locations.</p>
             <div class="form-row">
@@ -117,6 +124,7 @@ header('Content-Type: text/html; charset=utf-8');
       <p class="required-note"><span class="required-mark" aria-hidden="true">*</span> Required field</p>
       <label>Item name<input name="name" required maxlength="80"></label>
       <label>Description<textarea name="description" required maxlength="800" rows="4"></textarea></label>
+      <label>Estimated weight (lb, optional)<input name="weight_lb" type="number" min="0.01" max="10000" step="0.01"></label>
       <div class="form-row">
         <label>Price ($)<input name="price" type="number" required min="0" max="100000" step="0.01"></label>
         <label>Category<select name="category" required><option value="">Select category</option><option>Furniture</option><option>Appliances</option><option>Electronics</option><option>Clothing</option><option>School supplies</option><option>Other</option></select></label>
@@ -126,6 +134,7 @@ header('Content-Type: text/html; charset=utf-8');
         <label>Condition<select name="condition" required><option value="">Select condition</option><option>Like new</option><option>Good</option><option>Fair</option><option>Well loved</option></select></label>
         <label>Pickup location<input name="location" required maxlength="100"></label>
       </div>
+      <details id="listing-pin-panel" class="route-map-panel"><summary>Set pickup location on map (optional)</summary><div id="listing-pin-map" class="route-map" aria-label="Choose item pickup location"></div><p id="listing-pin-status" role="status"></p></details>
       <label>Photos (up to 4)<input id="item-photos" name="photos" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
       <div id="photo-preview" class="photo-preview"></div>
       <div class="form-actions"><button type="button" class="button secondary" data-close-dialog>Cancel</button><button type="submit" class="button primary" id="listing-submit">Publish listing</button></div>
@@ -135,6 +144,7 @@ header('Content-Type: text/html; charset=utf-8');
       <input type="hidden" name="id">
       <p class="required-note"><span class="required-mark" aria-hidden="true">*</span> Required field</p>
       <label>What help do you need?<input name="title" required maxlength="100"></label>
+      <div class="form-row"><label>Estimated weight (lb, optional)<input name="weight_lb" type="number" min="0.01" max="10000" step="0.01"></label><label>Estimated completion time (minutes, optional)<input name="duration_minutes" type="number" min="1" max="10080" step="1"></label></div>
       <div class="form-row">
         <label>Type<select name="type" required><option>Delivery</option><option>Moving & lifting</option><option>Hauling</option><option>Driving</option></select></label>
         <label>Cash offer ($)<input name="offer" type="number" required min="1" max="10000" step="1"></label>
