@@ -6,7 +6,7 @@ These specifications describe how the MVP behaves. Each section maps to the matc
 
 - **Frontend:** `index.php` renders the page; `assets/app.js` handles views, forms, and API calls; `assets/marketplace.js` holds DOM-free rules; `assets/styles.css` styles the page.
 - **Controller:** `api.php` manages the session, routes HTTP requests to the models, and translates their errors into JSON responses. It contains no business rules.
-- **Models:** `src/PostModel.php` manages listings and help posts. `src/UserModel.php` manages accounts and profiles. `src/ConversationModel.php` manages responses, messages, and meeting locations.
+- **Models:** `src/PostModel.php` manages listings and help posts. `src/UserModel.php` manages accounts and profiles. `src/ConversationModel.php` manages responses, messages, meeting locations, and mover ratings. `src/ReservationModel.php` manages reservations and seller ratings. `src/EmailVerification.php` sends and confirms email verification links.
 - **Domain:** `src/Domain.php` contains plain validation, permission, and lookup functions.
 - **Storage:** `src/Store.php` uses PDO with PostgreSQL in the deployed app and SQLite in local model tests. `data/schema.sql` defines the tables, and `data/seed.sql` contains the initial campus records for a newly seeded SQLite database.
 

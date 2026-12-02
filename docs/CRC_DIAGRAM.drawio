@@ -1,62 +1,98 @@
 <mxfile host="app.diagrams.net">
   <diagram name="CRC" id="crc">
-    <mxGraphModel dx="1413" dy="927" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="1100" math="0" shadow="0">
+    <mxGraphModel dx="1413" dy="927" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1084" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="main" parent="1" style="swimlane;fontStyle=1;fontSize=16;startSize=30;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#fffbe6;html=1;" value="Main Page" vertex="1">
-          <mxGeometry height="206" width="340" x="430" y="30" as="geometry" />
+        <mxCell id="seller_rating" parent="1" style="swimlane;fontStyle=1;fontSize=16;startSize=30;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#fffbe6;html=1;" value="Seller Rating" vertex="1">
+          <mxGeometry height="278" width="340" x="40" y="30" as="geometry" />
         </mxCell>
-        <mxCell id="main_r" parent="main" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=none;fillColor=none;" value="&lt;b&gt;KNOWS&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;Listings and open help posts&lt;/li&gt;&lt;li&gt;For Sale / Moving Help tabs&lt;/li&gt;&lt;/ul&gt;&lt;b&gt;DOES&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;Add a new post to the page&lt;/li&gt;&lt;li&gt;Hide closed help posts&lt;/li&gt;&lt;li&gt;Badge sold listings&lt;/li&gt;&lt;li&gt;Show posts by section&lt;/li&gt;&lt;/ul&gt;" vertex="1">
-          <mxGeometry height="176" width="225" y="30" as="geometry" />
-        </mxCell>
-        <mxCell id="main_c" parent="main" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=#d6b656;fillColor=none;" value="&lt;b&gt;COLLABORATORS&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;Post&lt;/li&gt;&lt;/ul&gt;" vertex="1">
-          <mxGeometry height="176" width="115" x="225" y="30" as="geometry" />
-        </mxCell>
-        <mxCell id="user" parent="1" style="swimlane;fontStyle=1;fontSize=16;startSize=30;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#fffbe6;html=1;" value="User" vertex="1">
-          <mxGeometry height="260" width="340" x="40" y="316" as="geometry" />
-        </mxCell>
-        <mxCell id="user_r" parent="user" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=none;fillColor=none;" value="&lt;b&gt;KNOWS&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;User ID, name&lt;/li&gt;&lt;li&gt;SCU email&lt;/li&gt;&lt;li&gt;Verified SCU status&lt;/li&gt;&lt;li&gt;Residence, bio&lt;/li&gt;&lt;li&gt;Posts they created&lt;/li&gt;&lt;li&gt;Chats they belong to&lt;/li&gt;&lt;/ul&gt;&lt;b&gt;DOES&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;Sign in and out&lt;/li&gt;&lt;li&gt;Create, edit, delete posts&lt;/li&gt;&lt;li&gt;Start a chat about a post&lt;/li&gt;&lt;li&gt;Update profile&lt;/li&gt;&lt;/ul&gt;" vertex="1">
-          <mxGeometry height="230" width="225" y="30" as="geometry" />
-        </mxCell>
-        <mxCell id="user_c" parent="user" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=#d6b656;fillColor=none;" value="&lt;b&gt;COLLABORATORS&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;Post&lt;/li&gt;&lt;li&gt;Chat&lt;/li&gt;&lt;li&gt;Message&lt;/li&gt;&lt;/ul&gt;" vertex="1">
-          <mxGeometry height="230" width="115" x="225" y="30" as="geometry" />
-        </mxCell>
-        <mxCell id="post" parent="1" style="swimlane;fontStyle=1;fontSize=16;startSize=30;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#fffbe6;html=1;" value="Post" vertex="1">
-          <mxGeometry height="278" width="340" x="430" y="316" as="geometry" />
-        </mxCell>
-        <mxCell id="post_r" parent="post" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=none;fillColor=none;" value="&lt;b&gt;KNOWS&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;Post ID&lt;/li&gt;&lt;li&gt;Owner (User)&lt;/li&gt;&lt;li&gt;Item (For Sale posts)&lt;/li&gt;&lt;li&gt;Type: For Sale / Moving Help&lt;/li&gt;&lt;li&gt;Pickup location&lt;/li&gt;&lt;li&gt;Drop-off (Moving Help posts)&lt;/li&gt;&lt;li&gt;Status: available / sold or open / closed&lt;/li&gt;&lt;/ul&gt;&lt;b&gt;DOES&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;Show item and owner details&lt;/li&gt;&lt;li&gt;Update its status&lt;/li&gt;&lt;li&gt;Open a chat with the owner&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+        <mxCell id="seller_rating_r" parent="seller_rating" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=none;fillColor=none;" value="&lt;b&gt;KNOWS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Reservation it rates&lt;/li&gt;&lt;li&gt;Buyer and seller (Users)&lt;/li&gt;&lt;li&gt;Stars (1–5)&lt;/li&gt;&lt;li&gt;When it was given&lt;/li&gt;&lt;/ul&gt;&lt;b&gt;DOES&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Accept one rating per completed reservation&lt;/li&gt;&lt;li&gt;Reject ratings from anyone but the buyer&lt;/li&gt;&lt;/ul&gt;" vertex="1">
           <mxGeometry height="248" width="225" y="30" as="geometry" />
         </mxCell>
-        <mxCell id="post_c" parent="post" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=#d6b656;fillColor=none;" value="&lt;b&gt;COLLABORATORS&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;User&lt;/li&gt;&lt;li&gt;Item&lt;/li&gt;&lt;li&gt;Chat&lt;/li&gt;&lt;li&gt;Main Page&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+        <mxCell id="seller_rating_c" parent="seller_rating" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=#d6b656;fillColor=none;" value="&lt;b&gt;COLLABORATORS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Reservation&lt;/li&gt;&lt;li&gt;User&lt;/li&gt;&lt;/ul&gt;" vertex="1">
           <mxGeometry height="248" width="115" x="225" y="30" as="geometry" />
         </mxCell>
+        <mxCell id="reservation" parent="1" style="swimlane;fontStyle=1;fontSize=16;startSize=30;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#fffbe6;html=1;" value="Reservation" vertex="1">
+          <mxGeometry height="278" width="340" x="500" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="reservation_r" parent="reservation" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=none;fillColor=none;" value="&lt;b&gt;KNOWS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Reservation ID&lt;/li&gt;&lt;li&gt;Listing (For Sale post)&lt;/li&gt;&lt;li&gt;Buyer and seller (Users)&lt;/li&gt;&lt;li&gt;Status: active / cancelled / completed&lt;/li&gt;&lt;/ul&gt;&lt;b&gt;DOES&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Reserve an available listing&lt;/li&gt;&lt;li&gt;Allow one active reservation per listing&lt;/li&gt;&lt;li&gt;Cancel (buyer or seller)&lt;/li&gt;&lt;li&gt;Complete and mark listing sold&lt;/li&gt;&lt;li&gt;Allow the buyer to rate the seller&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="248" width="225" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="reservation_c" parent="reservation" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=#d6b656;fillColor=none;" value="&lt;b&gt;COLLABORATORS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;User&lt;/li&gt;&lt;li&gt;Post&lt;/li&gt;&lt;li&gt;Seller Rating&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="248" width="115" x="225" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="main" parent="1" style="swimlane;fontStyle=1;fontSize=16;startSize=30;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#fffbe6;html=1;" value="Main Page" vertex="1">
+          <mxGeometry height="278" width="340" x="960" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="main_r" parent="main" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=none;fillColor=none;" value="&lt;b&gt;KNOWS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Listings and open help posts&lt;/li&gt;&lt;li&gt;For Sale / Moving Help tabs&lt;/li&gt;&lt;li&gt;Search, filter and sort choices&lt;/li&gt;&lt;/ul&gt;&lt;b&gt;DOES&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Add a new post to the page&lt;/li&gt;&lt;li&gt;Hide closed help posts&lt;/li&gt;&lt;li&gt;Badge sold listings&lt;/li&gt;&lt;li&gt;Search and filter listings&lt;/li&gt;&lt;li&gt;Sort help jobs by price or time&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="248" width="225" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="main_c" parent="main" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=#d6b656;fillColor=none;" value="&lt;b&gt;COLLABORATORS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Post&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="248" width="115" x="225" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="verify" parent="1" style="swimlane;fontStyle=1;fontSize=16;startSize=30;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#fffbe6;html=1;" value="Email Verification" vertex="1">
+          <mxGeometry height="310" width="340" x="40" y="398" as="geometry" />
+        </mxCell>
+        <mxCell id="verify_r" parent="verify" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=none;fillColor=none;" value="&lt;b&gt;KNOWS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;User it verifies&lt;/li&gt;&lt;li&gt;Hashed single-use token&lt;/li&gt;&lt;li&gt;Sent and expiry times (24 h)&lt;/li&gt;&lt;li&gt;When the email was verified&lt;/li&gt;&lt;/ul&gt;&lt;b&gt;DOES&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Send a verification link&lt;/li&gt;&lt;li&gt;Confirm a valid, unexpired token&lt;/li&gt;&lt;li&gt;Mark the user as verified&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="280" width="225" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="verify_c" parent="verify" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=#d6b656;fillColor=none;" value="&lt;b&gt;COLLABORATORS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;User&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="280" width="115" x="225" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="user" parent="1" style="swimlane;fontStyle=1;fontSize=16;startSize=30;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#fffbe6;html=1;" value="User" vertex="1">
+          <mxGeometry height="310" width="340" x="500" y="398" as="geometry" />
+        </mxCell>
+        <mxCell id="user_r" parent="user" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=none;fillColor=none;" value="&lt;b&gt;KNOWS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;User ID, name&lt;/li&gt;&lt;li&gt;SCU email&lt;/li&gt;&lt;li&gt;Email verified status&lt;/li&gt;&lt;li&gt;Residence, bio, avatar&lt;/li&gt;&lt;li&gt;Posts they created&lt;/li&gt;&lt;li&gt;Chats and reservations&lt;/li&gt;&lt;/ul&gt;&lt;b&gt;DOES&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Register, sign in and out&lt;/li&gt;&lt;li&gt;Create, edit, delete posts&lt;/li&gt;&lt;li&gt;Start a chat about a post&lt;/li&gt;&lt;li&gt;Reserve a listing&lt;/li&gt;&lt;li&gt;Rate a seller or mover&lt;/li&gt;&lt;li&gt;Update profile&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="280" width="225" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="user_c" parent="user" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=#d6b656;fillColor=none;" value="&lt;b&gt;COLLABORATORS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Post&lt;/li&gt;&lt;li&gt;Chat&lt;/li&gt;&lt;li&gt;Message&lt;/li&gt;&lt;li&gt;Reservation&lt;/li&gt;&lt;li&gt;Seller Rating&lt;/li&gt;&lt;li&gt;Mover Rating&lt;/li&gt;&lt;li&gt;Email Verification&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="280" width="115" x="225" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="post" parent="1" style="swimlane;fontStyle=1;fontSize=16;startSize=30;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#fffbe6;html=1;" value="Post" vertex="1">
+          <mxGeometry height="310" width="340" x="960" y="398" as="geometry" />
+        </mxCell>
+        <mxCell id="post_r" parent="post" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=none;fillColor=none;" value="&lt;b&gt;KNOWS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Post ID&lt;/li&gt;&lt;li&gt;Owner (User)&lt;/li&gt;&lt;li&gt;Item (For Sale posts)&lt;/li&gt;&lt;li&gt;Type: For Sale / Moving Help&lt;/li&gt;&lt;li&gt;Pickup location&lt;/li&gt;&lt;li&gt;Drop-off (Moving Help posts)&lt;/li&gt;&lt;li&gt;Map coordinates&lt;/li&gt;&lt;li&gt;Weight and time estimates&lt;/li&gt;&lt;li&gt;Status: available / sold or open / closed&lt;/li&gt;&lt;/ul&gt;&lt;b&gt;DOES&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Show item and owner details&lt;/li&gt;&lt;li&gt;Update its status&lt;/li&gt;&lt;li&gt;Open a chat with the owner&lt;/li&gt;&lt;li&gt;Show route distance on the map&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="280" width="225" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="post_c" parent="post" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=#d6b656;fillColor=none;" value="&lt;b&gt;COLLABORATORS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;User&lt;/li&gt;&lt;li&gt;Item&lt;/li&gt;&lt;li&gt;Chat&lt;/li&gt;&lt;li&gt;Main Page&lt;/li&gt;&lt;li&gt;Reservation&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="280" width="115" x="225" y="30" as="geometry" />
+        </mxCell>
         <mxCell id="item" parent="1" style="swimlane;fontStyle=1;fontSize=16;startSize=30;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#fffbe6;html=1;" value="Item" vertex="1">
-          <mxGeometry height="242" width="340" x="820" y="316" as="geometry" />
+          <mxGeometry height="310" width="340" x="1420" y="398" as="geometry" />
         </mxCell>
-        <mxCell id="item_r" parent="item" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=none;fillColor=none;" value="&lt;b&gt;KNOWS&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;Stored on its For Sale post&lt;/li&gt;&lt;li&gt;Description&lt;/li&gt;&lt;li&gt;Photos&lt;/li&gt;&lt;li&gt;Price&lt;/li&gt;&lt;li&gt;Category, condition&lt;/li&gt;&lt;/ul&gt;&lt;b&gt;DOES&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;Update its details&lt;/li&gt;&lt;li&gt;Give a summary for display&lt;/li&gt;&lt;/ul&gt;" vertex="1">
-          <mxGeometry height="212" width="225" y="30" as="geometry" />
+        <mxCell id="item_r" parent="item" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=none;fillColor=none;" value="&lt;b&gt;KNOWS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Stored on its For Sale post&lt;/li&gt;&lt;li&gt;Description&lt;/li&gt;&lt;li&gt;Photos (up to 4)&lt;/li&gt;&lt;li&gt;Price&lt;/li&gt;&lt;li&gt;Category, condition&lt;/li&gt;&lt;/ul&gt;&lt;b&gt;DOES&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Update its details&lt;/li&gt;&lt;li&gt;Give a summary for display&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="280" width="225" y="30" as="geometry" />
         </mxCell>
-        <mxCell id="item_c" parent="item" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=#d6b656;fillColor=none;" value="&lt;b&gt;COLLABORATORS&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;Post&lt;/li&gt;&lt;/ul&gt;" vertex="1">
-          <mxGeometry height="212" width="115" x="225" y="30" as="geometry" />
+        <mxCell id="item_c" parent="item" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=#d6b656;fillColor=none;" value="&lt;b&gt;COLLABORATORS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Post&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="280" width="115" x="225" y="30" as="geometry" />
         </mxCell>
         <mxCell id="message" parent="1" style="swimlane;fontStyle=1;fontSize=16;startSize=30;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#fffbe6;html=1;" value="Message" vertex="1">
-          <mxGeometry height="242" width="340" x="40" y="674" as="geometry" />
+          <mxGeometry height="246" width="340" x="500" y="798" as="geometry" />
         </mxCell>
-        <mxCell id="message_r" parent="message" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=none;fillColor=none;" value="&lt;b&gt;KNOWS&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;Message ID&lt;/li&gt;&lt;li&gt;Sender (User)&lt;/li&gt;&lt;li&gt;Text&lt;/li&gt;&lt;li&gt;Timestamp&lt;/li&gt;&lt;li&gt;Chat ID&lt;/li&gt;&lt;/ul&gt;&lt;b&gt;DOES&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;Show sender, text and time&lt;/li&gt;&lt;li&gt;Add itself to its chat&lt;/li&gt;&lt;/ul&gt;" vertex="1">
-          <mxGeometry height="212" width="225" y="30" as="geometry" />
+        <mxCell id="message_r" parent="message" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=none;fillColor=none;" value="&lt;b&gt;KNOWS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Message ID&lt;/li&gt;&lt;li&gt;Sender (User)&lt;/li&gt;&lt;li&gt;Text&lt;/li&gt;&lt;li&gt;Timestamp&lt;/li&gt;&lt;li&gt;Chat ID&lt;/li&gt;&lt;/ul&gt;&lt;b&gt;DOES&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Show sender, text and time&lt;/li&gt;&lt;li&gt;Add itself to its chat&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="216" width="225" y="30" as="geometry" />
         </mxCell>
-        <mxCell id="message_c" parent="message" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=#d6b656;fillColor=none;" value="&lt;b&gt;COLLABORATORS&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;User&lt;/li&gt;&lt;li&gt;Chat&lt;/li&gt;&lt;/ul&gt;" vertex="1">
-          <mxGeometry height="212" width="115" x="225" y="30" as="geometry" />
+        <mxCell id="message_c" parent="message" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=#d6b656;fillColor=none;" value="&lt;b&gt;COLLABORATORS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;User&lt;/li&gt;&lt;li&gt;Chat&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="216" width="115" x="225" y="30" as="geometry" />
         </mxCell>
         <mxCell id="chat" parent="1" style="swimlane;fontStyle=1;fontSize=16;startSize=30;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#fffbe6;html=1;" value="Chat" vertex="1">
-          <mxGeometry height="224" width="340" x="430" y="674" as="geometry" />
+          <mxGeometry height="246" width="340" x="960" y="798" as="geometry" />
         </mxCell>
-        <mxCell id="chat_r" parent="chat" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=none;fillColor=none;" value="&lt;b&gt;KNOWS&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;Chat ID&lt;/li&gt;&lt;li&gt;Participants (2 users)&lt;/li&gt;&lt;li&gt;Post it is about&lt;/li&gt;&lt;li&gt;List of messages&lt;/li&gt;&lt;li&gt;Pickup / drop-off locations&lt;/li&gt;&lt;/ul&gt;&lt;b&gt;DOES&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;Send a message&lt;/li&gt;&lt;li&gt;Show message history&lt;/li&gt;&lt;li&gt;Save locations&lt;/li&gt;&lt;/ul&gt;" vertex="1">
-          <mxGeometry height="194" width="225" y="30" as="geometry" />
+        <mxCell id="chat_r" parent="chat" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=none;fillColor=none;" value="&lt;b&gt;KNOWS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Chat ID&lt;/li&gt;&lt;li&gt;Participants (2 users)&lt;/li&gt;&lt;li&gt;Post it is about&lt;/li&gt;&lt;li&gt;List of messages&lt;/li&gt;&lt;li&gt;Pickup / drop-off locations&lt;/li&gt;&lt;/ul&gt;&lt;b&gt;DOES&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Send a message&lt;/li&gt;&lt;li&gt;Show message history&lt;/li&gt;&lt;li&gt;Save locations&lt;/li&gt;&lt;li&gt;Let the customer rate the mover&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="216" width="225" y="30" as="geometry" />
         </mxCell>
-        <mxCell id="chat_c" parent="chat" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=#d6b656;fillColor=none;" value="&lt;b&gt;COLLABORATORS&lt;/b&gt;&lt;ul style=&#39;margin:2px 0 8px 0;padding-left:18px&#39;&gt;&lt;li&gt;User&lt;/li&gt;&lt;li&gt;Post&lt;/li&gt;&lt;li&gt;Message&lt;/li&gt;&lt;/ul&gt;" vertex="1">
-          <mxGeometry height="194" width="115" x="225" y="30" as="geometry" />
+        <mxCell id="chat_c" parent="chat" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=#d6b656;fillColor=none;" value="&lt;b&gt;COLLABORATORS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;User&lt;/li&gt;&lt;li&gt;Post&lt;/li&gt;&lt;li&gt;Message&lt;/li&gt;&lt;li&gt;Mover Rating&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="216" width="115" x="225" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="mover_rating" parent="1" style="swimlane;fontStyle=1;fontSize=16;startSize=30;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#fffbe6;html=1;" value="Mover Rating" vertex="1">
+          <mxGeometry height="246" width="340" x="1420" y="798" as="geometry" />
+        </mxCell>
+        <mxCell id="mover_rating_r" parent="mover_rating" style="text;html=1;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=none;fillColor=none;" value="&lt;b&gt;KNOWS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Chat it rates&lt;/li&gt;&lt;li&gt;Customer and mover (Users)&lt;/li&gt;&lt;li&gt;Stars (1–5)&lt;/li&gt;&lt;li&gt;When it was given&lt;/li&gt;&lt;/ul&gt;&lt;b&gt;DOES&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Accept one rating per chat&lt;/li&gt;&lt;li&gt;Allow only after the help post is closed&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="216" width="225" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="mover_rating_c" parent="mover_rating" style="text;html=1;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;whiteSpace=wrap;fontSize=12;strokeColor=#d6b656;fillColor=none;" value="&lt;b&gt;COLLABORATORS&lt;/b&gt;&lt;ul style=&#x27;margin:2px 0 8px 0;padding-left:18px&#x27;&gt;&lt;li&gt;Chat&lt;/li&gt;&lt;li&gt;User&lt;/li&gt;&lt;/ul&gt;" vertex="1">
+          <mxGeometry height="216" width="115" x="225" y="30" as="geometry" />
         </mxCell>
         <mxCell id="e0" edge="1" parent="1" source="main" style="edgeStyle=none;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeWidth=1.5;endArrow=none;" target="post" value="lists">
           <mxGeometry relative="1" as="geometry" />
@@ -77,6 +113,24 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e6" edge="1" parent="1" source="user" style="edgeStyle=none;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeWidth=1.5;endArrow=none;" target="chat" value="participant">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="verify" style="edgeStyle=none;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeWidth=1.5;endArrow=none;" target="user" value="verifies">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="reservation" style="edgeStyle=none;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeWidth=1.5;endArrow=none;" target="user" value="buyer / seller">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" edge="1" parent="1" source="reservation" style="edgeStyle=none;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeWidth=1.5;endArrow=none;" target="post" value="reserves">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="seller_rating" style="edgeStyle=none;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeWidth=1.5;endArrow=block;endFill=1;" target="reservation" value="for">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" edge="1" parent="1" source="seller_rating" style="edgeStyle=none;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeWidth=1.5;endArrow=none;" target="user" value="rates seller">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" edge="1" parent="1" source="mover_rating" style="edgeStyle=none;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeWidth=1.5;endArrow=block;endFill=1;" target="chat" value="for">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>

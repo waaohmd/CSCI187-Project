@@ -1,6 +1,6 @@
 # Database ER Diagram
 
-This diagram is generated from `data/schema.sql`. PK = primary key; FK = database-enforced foreign key.
+This diagram is generated from `data/schema.sql`. PK = primary key; FK = database-enforced foreign key. [ER_DIAGRAM.png](ER_DIAGRAM.png) is rendered from the Mermaid source below.
 
 ```mermaid
 erDiagram
