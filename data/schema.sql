@@ -130,6 +130,29 @@ CREATE TABLE IF NOT EXISTS mover_ratings (
     CHECK (customer_id <> mover_id)
 );
 
+CREATE TABLE IF NOT EXISTS reservations (
+    id TEXT PRIMARY KEY,
+    listing_id TEXT REFERENCES listings (id) ON DELETE SET NULL,
+    listing_name TEXT NOT NULL,
+    seller_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    buyer_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    status TEXT NOT NULL CHECK (status IN ('active', 'cancelled', 'completed')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    CHECK (seller_id <> buyer_id)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_one_active_reservation ON reservations (listing_id) WHERE status = 'active';
+
+CREATE TABLE IF NOT EXISTS seller_ratings (
+    reservation_id TEXT PRIMARY KEY REFERENCES reservations (id) ON DELETE CASCADE,
+    seller_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    buyer_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+    created_at TEXT NOT NULL,
+    CHECK (seller_id <> buyer_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_listings_owner ON listings (owner_id);
 CREATE INDEX IF NOT EXISTS idx_help_posts_owner ON help_posts (owner_id);
 CREATE INDEX IF NOT EXISTS idx_conversations_owner ON conversations (owner_id);

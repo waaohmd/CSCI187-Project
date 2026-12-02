@@ -77,6 +77,7 @@ header('Content-Type: text/html; charset=utf-8');
         <div><h2 class="section-title">🏷️ My listings</h2><div id="my-listings" class="post-list"></div></div>
         <div><h2 class="section-title">🚚 My help posts</h2><div id="my-help" class="post-list"></div></div>
       </div>
+      <h2 class="section-title">Reservations</h2><div id="reservation-list" class="post-list"></div>
     </section>
 
     <section id="messages-view" class="view-panel" hidden>

@@ -81,6 +81,7 @@ function withMapPoints(PDO $database, string $resource, array $posts): array
 {
     foreach ($posts as &$post) {
         $post['map_points'] = fetchOne($database, 'SELECT pickup_lat, pickup_lng, dropoff_lat, dropoff_lng FROM post_map_points WHERE post_id = ? AND post_type = ?', [$post['id'], $resource]);
+        if ($resource === 'listings') $post['reserved'] = fetchOne($database, "SELECT id FROM reservations WHERE listing_id = ? AND status = 'active'", [$post['id']]) !== null;
         $estimate = fetchOne($database, 'SELECT weight_lb, duration_minutes FROM post_estimates WHERE post_id = ? AND post_type = ?', [$post['id'], $resource]);
         $post = [...$post, 'weight_lb' => $estimate['weight_lb'] ?? null, 'duration_minutes' => $estimate['duration_minutes'] ?? null];
     }
@@ -150,7 +151,8 @@ function withOwners(PDO $database, array $posts): array
     $placeholders = implode(', ', array_fill(0, count($ownerIds), '?'));
     $owners = [];
     foreach (fetchAll($database, "SELECT users.*, email_verifications.email_verified_at, COALESCE((SELECT image FROM user_avatars WHERE user_avatars.user_id = users.id), '') AS avatar FROM users LEFT JOIN email_verifications ON email_verifications.user_id = users.id WHERE id IN ($placeholders)", $ownerIds) as $user) {
-        $owners[$user['id']] = publicUser($user);
+        $rating = fetchOne($database, 'SELECT AVG(stars) AS average, COUNT(*) AS count FROM seller_ratings WHERE seller_id = ?', [$user['id']]);
+        $owners[$user['id']] = [...publicUser($user), 'seller_rating' => $rating['average'] === null ? null : (float) $rating['average'], 'seller_rating_count' => (int) $rating['count']];
     }
 
     return array_map(fn (array $post) => [...$post, 'owner' => $owners[$post['owner_id']] ?? null], $posts);
@@ -266,10 +268,11 @@ function sellListing(string $databaseFile, string $userId, string $listingId): a
 {
     $database = openDatabase($databaseFile);
     ownedPost($database, 'listings', $listingId, $userId, 'Listing not found.');
-    $changed = execute($database, "UPDATE listings SET status = 'sold', updated_at = ? WHERE id = ? AND status = 'available'", [timestamp(), $listingId]);
-    if ($changed !== 1) {
-        throw new ConflictError('This listing is already sold.');
-    }
+    inTransaction($database, function () use ($database, $listingId): void {
+        if (execute($database, "UPDATE listings SET status = status WHERE id = ? AND status = 'available'", [$listingId]) !== 1) throw new ConflictError('This listing is already sold.');
+        if (fetchOne($database, "SELECT id FROM reservations WHERE listing_id = ? AND status = 'active'", [$listingId])) throw new ConflictError('Complete or cancel the reservation instead.');
+        execute($database, "UPDATE listings SET status = 'sold', updated_at = ? WHERE id = ?", [timestamp(), $listingId]);
+    });
     return postView($database, 'listings', $listingId);
 }
 
@@ -284,6 +287,10 @@ function removePost(string $databaseFile, string $resource, string $userId, stri
     $post = ownedPost($database, $resource, $postId, $userId, 'Post not found.');
     // Photos are removed by ON DELETE CASCADE; conversations keep their post_title (ON DELETE SET NULL).
     inTransaction($database, function () use ($database, $resource, $postId): void {
+        if ($resource === 'listings') {
+            execute($database, 'UPDATE listings SET status = status WHERE id = ?', [$postId]);
+            if (fetchOne($database, "SELECT id FROM reservations WHERE listing_id = ? AND status = 'active'", [$postId])) throw new ConflictError('Cancel the reservation before removing this listing.');
+        }
         saveMapPoints($database, $resource, $postId, null);
         execute($database, 'DELETE FROM post_estimates WHERE post_id = ? AND post_type = ?', [$postId, $resource]);
         execute($database, 'DELETE FROM ' . RESOURCE_TABLES[$resource] . ' WHERE id = ?', [$postId]);

@@ -95,7 +95,8 @@ function getPublicProfile(string $databaseFile, string $userId): array
     }
 
     $rating = fetchOne($database, 'SELECT AVG(stars) AS average, COUNT(*) AS count FROM mover_ratings WHERE mover_id = ?', [$userId]);
-    return [...publicUser($user), 'mover_rating' => $rating['average'] === null ? null : (float) $rating['average'], 'mover_rating_count' => (int) $rating['count']];
+    $sellerRating = fetchOne($database, 'SELECT AVG(stars) AS average, COUNT(*) AS count FROM seller_ratings WHERE seller_id = ?', [$userId]);
+    return [...publicUser($user), 'mover_rating' => $rating['average'] === null ? null : (float) $rating['average'], 'mover_rating_count' => (int) $rating['count'], 'seller_rating' => $sellerRating['average'] === null ? null : (float) $sellerRating['average'], 'seller_rating_count' => (int) $sellerRating['count']];
 }
 
 function updateProfile(string $databaseFile, string $userId, array $data): array

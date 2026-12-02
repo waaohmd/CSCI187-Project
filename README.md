@@ -9,6 +9,7 @@ A web app for SCU students to buy and sell used items, request moving and delive
 - Create an account with an `@scu.edu` email, sign in, and maintain a profile.
 - Confirm an emailed link to earn an **Email verified** badge. Unverified users can still post and message. Use **Resend verification email** in the reminder banner to request a fresh link immediately.
 - Create, edit, sell, and remove item listings.
+- Reserve an available item, and manage reservations under **My posts**. The seller marks the transaction completed, after which the buyer can rate the seller.
 - Search listings by name, description, location, or category, and filter by category and condition.
 - View listing and moving-help details, and open student profiles with current listings and sold history.
 - Add a profile photo; uploaded images must be at least 200 × 200 pixels.
@@ -22,6 +23,8 @@ A web app for SCU students to buy and sell used items, request moving and delive
 Open a listing or moving-help post and select **View locations on map**. When both coordinates are available, the map displays the straight-line distance without pins. Maps use OpenStreetMap tiles and need an internet connection. The bundled campus examples use approximate building locations; other written locations need coordinates before distance can be calculated.
 
 The marketplace map shows listings that have a pickup point; sellers can choose a point in the listing form. Estimates are optional, and filtering by an estimate excludes posts that do not have one. A rating is linked to a customer's conversation with a responder; the app does not verify that the responder completed the work.
+
+Either participant can cancel an active reservation. Only one buyer can hold an active reservation per item. Completing it marks the listing sold. Reservations do not collect deposits or payments.
 
 ## Hosting
 

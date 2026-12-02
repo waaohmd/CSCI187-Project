@@ -5,6 +5,7 @@ require_once __DIR__ . '/src/PostModel.php';
 require_once __DIR__ . '/src/UserModel.php';
 require_once __DIR__ . '/src/ConversationModel.php';
 require_once __DIR__ . '/src/EmailVerification.php';
+require_once __DIR__ . '/src/ReservationModel.php';
 
 use CampusMarketplace\Domain\AuthenticationError;
 use CampusMarketplace\Domain\ConflictError;
@@ -22,6 +23,11 @@ use function CampusMarketplace\Model\listConversations;
 use function CampusMarketplace\Model\listPosts;
 use function CampusMarketplace\Model\registerUser;
 use function CampusMarketplace\Model\rateMover;
+use function CampusMarketplace\Model\listReservations;
+use function CampusMarketplace\Model\reserveListing;
+use function CampusMarketplace\Model\cancelReservation;
+use function CampusMarketplace\Model\completeReservation;
+use function CampusMarketplace\Model\rateSeller;
 use function CampusMarketplace\Model\removePost;
 use function CampusMarketplace\Model\respondToPost;
 use function CampusMarketplace\Model\sellListing;
@@ -169,6 +175,20 @@ function routePosts(string $method, string $resource, string $postId, string $ac
     respond(200, ['data' => removePost(DATABASE_FILE, $resource, $userId, $postId)]);
 }
 
+function routeReservations(string $method, string $id, string $action): never
+{
+    $userId = signedInUserId();
+    if ($method === 'GET' && $id === '') respond(200, ['data' => listReservations(DATABASE_FILE, $userId)]);
+    if ($method === 'POST' && $id === '' && $action === '') {
+        $data = requestBody();
+        respond(201, ['data' => reserveListing(DATABASE_FILE, $userId, (string) ($data['listing_id'] ?? ''))]);
+    }
+    if ($method === 'POST' && $id !== '' && $action === 'cancel') respond(200, ['data' => cancelReservation(DATABASE_FILE, $userId, $id)]);
+    if ($method === 'POST' && $id !== '' && $action === 'complete') respond(200, ['data' => completeReservation(DATABASE_FILE, $userId, $id)]);
+    if ($method === 'POST' && $id !== '' && $action === 'rate') respond(201, ['data' => rateSeller(DATABASE_FILE, $userId, $id, requestBody())]);
+    respond(405, ['error' => 'Method not allowed.']);
+}
+
 function routeRequest(string $method, string $resource, string $recordId, string $action): never
 {
     if ($resource === 'auth') {
@@ -180,6 +200,7 @@ function routeRequest(string $method, string $resource, string $recordId, string
     if ($resource === 'conversations') {
         routeConversations($method, $recordId, $action);
     }
+    if ($resource === 'reservations') routeReservations($method, $recordId, $action);
     if (isKnownResource($resource)) {
         routePosts($method, $resource, $recordId, $action);
     }

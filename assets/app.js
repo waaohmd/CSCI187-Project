@@ -7,7 +7,7 @@ import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicke
   const CONVERSATION_REFRESH_MS = 5000;
   const DEFAULT_PHOTO = 'assets/no-photo.svg';
   const SIGNED_IN_VIEWS = ['mine', 'messages', 'profile'];
-  const state = { user: null, listings: [], help_posts: [], conversations: [], activeConversationId: '', pendingResponse: null, view: 'marketplace', photos: [], pendingDelete: null };
+  const state = { user: null, listings: [], help_posts: [], reservations: [], conversations: [], activeConversationId: '', pendingResponse: null, view: 'marketplace', photos: [], pendingDelete: null };
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const routeMaps = new WeakMap();
@@ -75,10 +75,24 @@ import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicke
     state.conversations = state.user ? await request('conversations') : [];
   }
 
+  async function loadReservations() {
+    state.reservations = state.user ? await request('reservations') : [];
+  }
+
+  async function refreshReservations() {
+    const userId = state.user?.id;
+    if (!userId) return;
+    const [reservations, listings] = await Promise.all([request('reservations'), request('listings')]);
+    if (state.user?.id !== userId) return;
+    state.reservations = reservations;
+    state.listings = listings;
+    if (state.view === 'mine') renderMine();
+  }
+
   async function loadData() {
     const [user, listings, help] = await Promise.all([request('auth'), request('listings'), request('help')]);
     state.user = user; state.listings = listings; state.help_posts = help;
-    await loadConversations();
+    await Promise.all([loadConversations(), loadReservations()]);
     renderAccount(); renderAll();
   }
 
@@ -114,11 +128,10 @@ import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicke
 
   const verificationBadge = user => user?.verified ? '<span class="badge verified">Email verified</span>' : '';
 
-  const SAMPLE_SELLER_RATINGS = { usr_hue: 4.2, usr_taylor: 4.5, usr_amara: 4.8 };
   const personLine = (user, role) => {
-    const rating = role === 'Seller' ? SAMPLE_SELLER_RATINGS[user?.id] : null;
-    const sampleRating = rating ? `<span class="sample-rating" title="Seller rating">${'★'.repeat(Math.round(rating))} (${rating.toFixed(1)})</span>` : '';
-    return `<div class="person"><button type="button" class="profile-link" data-profile-id="${escapeHtml(user?.id ?? '')}">${avatar(user)}<span><span class="person-name">${escapeHtml(user?.name ?? 'Unknown student')} ${sampleRating} ${verificationBadge(user)}</span><span class="person-role">${escapeHtml(role)}</span></span></button></div>`;
+    const rating = role === 'Seller' ? user?.seller_rating : null;
+    const sellerRating = rating != null ? `<span class="sample-rating" title="Seller rating">${'★'.repeat(Math.round(rating))} (${Number(rating).toFixed(1)})</span>` : '';
+    return `<div class="person"><button type="button" class="profile-link" data-profile-id="${escapeHtml(user?.id ?? '')}">${avatar(user)}<span><span class="person-name">${escapeHtml(user?.name ?? 'Unknown student')} ${sellerRating} ${verificationBadge(user)}</span><span class="person-role">${escapeHtml(role)}</span></span></button></div>`;
   };
 
   function emptyStateHtml({ icon, title, text, action }) {
@@ -145,7 +158,7 @@ import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicke
       </div>
       <div class="item-body">
         <h2>${highlightSearch(item.name)}</h2>
-        <div class="badges"><span class="badge category-${cssSlug(item.category)}"><span aria-hidden="true">${CATEGORY_ICONS[item.category] ?? '📦'}</span> ${highlightSearch(categoryLabel(item))}</span><span class="badge condition">${escapeHtml(item.condition)}</span></div>
+        <div class="badges"><span class="badge category-${cssSlug(item.category)}"><span aria-hidden="true">${CATEGORY_ICONS[item.category] ?? '📦'}</span> ${highlightSearch(categoryLabel(item))}</span><span class="badge condition">${escapeHtml(item.condition)}</span>${item.reserved ? '<span class="badge">Reserved</span>' : ''}</div>
         <p class="description">${highlightSearch(item.description)}</p>
         ${item.weight_lb != null ? `<p>Estimated weight: ${escapeHtml(item.weight_lb)} lb</p>` : ''}
         <p class="location"><span aria-hidden="true">📍</span> ${highlightSearch(item.location)}</p>
@@ -199,8 +212,8 @@ import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicke
       <img class="row-thumb" src="${escapeHtml(listingPhoto(item))}" alt="">
       <div class="row-body">
         <div class="card-line"><h3>${escapeHtml(item.name)}</h3><strong class="row-price">${money(item.price)}</strong></div>
-        <div class="badges">${statusBadge(item.status)}${categoryBadge(item)}<span class="badge condition">${escapeHtml(item.condition)}</span></div>
-        ${actionButtons('listings', item.id, item.status === 'sold' ? null : { action: 'sold', label: 'Mark sold' })}
+        <div class="badges">${statusBadge(item.status)}${item.reserved ? '<span class="badge">Reserved</span>' : ''}${categoryBadge(item)}<span class="badge condition">${escapeHtml(item.condition)}</span></div>
+        ${actionButtons('listings', item.id, item.status === 'sold' || item.reserved ? null : { action: 'sold', label: 'Mark sold' })}
       </div>
     </article>`;
   }
@@ -282,7 +295,18 @@ import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicke
     elements.summary.innerHTML = summaryTile('🏷️', listings.length, 'Listings') + summaryTile('✅', sold, 'Sold') + summaryTile('🚚', help.length, 'Help posts');
     elements.myListings.innerHTML = listings.map(myListingRow).join('') || emptyListHtml('You have not listed anything yet.', 'listing', 'List an item');
     elements.myHelp.innerHTML = help.map(myHelpRow).join('') || emptyListHtml('You have not asked for help yet.', 'help', 'Post moving help');
+    $('#reservation-list').innerHTML = state.reservations.map(reservationRow).join('') || '<p>No reservations yet.</p>';
     hideEmptyState();
+  }
+
+  function reservationRow(reservation) {
+    const seller = reservation.seller_id === state.user.id;
+    const active = reservation.status === 'active';
+    const actions = active ? `${seller ? `<button type="button" class="small-button" data-reservation-id="${escapeHtml(reservation.id)}" data-reservation-action="complete">Transaction completed</button>` : ''}<button type="button" class="small-button" data-reservation-id="${escapeHtml(reservation.id)}" data-reservation-action="cancel">Cancel reservation</button>` : '';
+    const rate = !seller && reservation.status === 'completed' && reservation.seller_rating == null
+      ? `<p>Rate the seller:</p><div class="rating-stars" role="group" aria-label="Rate seller">${[1, 2, 3, 4, 5].map(stars => `<button type="button" data-seller-rating="${stars}" data-reservation-id="${escapeHtml(reservation.id)}" aria-label="Rate ${stars} out of 5 stars">★</button>`).join('')}</div>` : '';
+    const rating = !seller && reservation.seller_rating != null ? `<p>Your rating: ${escapeHtml(reservation.seller_rating)} / 5 stars</p>` : '';
+    return `<article class="post-row"><strong>${escapeHtml(reservation.listing_name)}</strong><p>${seller ? 'Buyer' : 'Seller'}: ${escapeHtml(seller ? reservation.buyer_name : reservation.seller_name)} · ${escapeHtml(reservation.status)}</p><div class="post-actions">${actions}</div>${rate}${rating}</article>`;
   }
 
   function conversationRow(conversation) {
@@ -336,10 +360,14 @@ import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicke
   function renderProfile() {
     const form = elements.profileForm;
     const rating = state.user.mover_rating == null ? 'No mover ratings yet' : `★ ${Number(state.user.mover_rating).toFixed(1)} / 5 (${state.user.mover_rating_count} ratings)`;
-    elements.profileStatus.innerHTML = `<div class="profile-header">${avatar(state.user)}<div><strong>${escapeHtml(state.user.name)}</strong> ${verificationBadge(state.user)}<p class="meta">${escapeHtml(state.user.email)}</p><p>${escapeHtml(rating)}</p>${state.user.verified ? '' : '<p class="meta">Verify your email using the link we send when you sign in.</p>'}</div></div>`;
+    elements.profileStatus.innerHTML = `<div class="profile-header">${avatar(state.user)}<div><strong>${escapeHtml(state.user.name)}</strong> ${verificationBadge(state.user)}<p class="meta">${escapeHtml(state.user.email)}</p><p>Mover: ${escapeHtml(rating)}</p><p>${sellerRatingText(state.user)}</p>${state.user.verified ? '' : '<p class="meta">Verify your email using the link we send when you sign in.</p>'}</div></div>`;
     ['name', 'residence', 'bio'].forEach(field => { form.elements[field].value = state.user[field]; });
     elements.profileListings.innerHTML = profileListingsHtml(state.user.id);
     hideEmptyState();
+  }
+
+  function sellerRatingText(user) {
+    return user.seller_rating == null ? 'No seller ratings yet' : `Seller: ★ ${Number(user.seller_rating).toFixed(1)} / 5 (${Number(user.seller_rating_count)} ratings)`;
   }
 
   function profileListingsHtml(userId) {
@@ -353,7 +381,7 @@ import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicke
     try {
       const user = await request('profile', { id: userId });
       const rating = user.mover_rating == null ? 'No mover ratings yet' : `★ ${Number(user.mover_rating).toFixed(1)} / 5 (${user.mover_rating_count} ratings)`;
-      elements.profileContent.innerHTML = `${personLine(user, 'Student')}<p>${escapeHtml(rating)}</p>${user.residence ? `<p>${escapeHtml(user.residence)}</p>` : ''}${user.bio ? `<p>${escapeHtml(user.bio)}</p>` : ''}${profileListingsHtml(user.id)}`;
+      elements.profileContent.innerHTML = `${personLine(user, 'Student')}<p>Mover: ${escapeHtml(rating)}</p><p>${escapeHtml(sellerRatingText(user))}</p>${user.residence ? `<p>${escapeHtml(user.residence)}</p>` : ''}${user.bio ? `<p>${escapeHtml(user.bio)}</p>` : ''}${profileListingsHtml(user.id)}`;
       if (elements.detailDialog.open) elements.detailDialog.close();
       if (!elements.profileDialog.open) elements.profileDialog.showModal();
     } catch (error) { showToast(error.message, true); }
@@ -387,10 +415,11 @@ import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicke
     if (view === 'profile') {
       request('profile', { id: state.user.id }).then(profile => {
         if (state.user?.id !== profile.id) return;
-        state.user = { ...state.user, mover_rating: profile.mover_rating, mover_rating_count: profile.mover_rating_count };
+        state.user = { ...state.user, mover_rating: profile.mover_rating, mover_rating_count: profile.mover_rating_count, seller_rating: profile.seller_rating, seller_rating_count: profile.seller_rating_count };
         if (state.view === 'profile') renderProfile();
       }).catch(error => showToast(error.message, true));
     }
+    if (view === 'mine') refreshReservations().catch(error => showToast(error.message, true));
   }
 
   function openForm(type, item = null) {
@@ -471,7 +500,7 @@ import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicke
 
   async function completeSignIn(user, message) {
     state.user = user;
-    await loadConversations();
+    await Promise.all([loadConversations(), loadReservations()]);
     elements.authDialog.close(); renderAccount(); renderAll(); showToast(message);
     if (!elements.verificationBanner.hidden) window.scrollTo(0, 0);
   }
@@ -512,7 +541,7 @@ import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicke
   async function signOut() {
     try {
       await request('auth', { method: 'POST', action: 'logout' });
-      state.user = null; state.conversations = []; state.activeConversationId = '';
+      state.user = null; state.conversations = []; state.reservations = []; state.activeConversationId = '';
       renderAccount(); setView('marketplace'); showToast('You are signed out.');
     } catch (error) { showToast(error.message, true); }
   }
@@ -537,7 +566,7 @@ import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicke
       .map(photo => `<img src="${escapeHtml(safePhoto(photo))}" alt="${escapeHtml(item.name)}">`).join('');
     elements.detailTitle.textContent = item.name;
     elements.detailBody.innerHTML = `<div class="detail-photos">${photos}</div>
-      <div class="card-line"><div class="badges">${categoryBadge(item)}<span class="badge condition">${escapeHtml(item.condition)}</span>${statusBadge(item.status)}</div><span class="price">${money(item.price)}</span></div>
+      <div class="card-line"><div class="badges">${categoryBadge(item)}<span class="badge condition">${escapeHtml(item.condition)}</span>${statusBadge(item.status)}${item.reserved ? '<span class="badge">Reserved</span>' : ''}</div><span class="price">${money(item.price)}</span></div>
       <p class="detail-description">${escapeHtml(item.description)}</p>
       ${estimateDetails(item)}
       <p class="location">${iconLabel('📍', `Pickup at ${item.location}`)}</p>
@@ -546,7 +575,7 @@ import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicke
         ${seller?.bio ? `<p>${escapeHtml(seller.bio)}</p>` : ''}
       </div>
       ${publishedMapMarkup()}
-      ${canRespondToPost(item, state.user) ? `<div class="form-actions"><button class="button primary" data-action="respond" data-resource="listings" data-id="${escapeHtml(item.id)}">Message seller</button></div>` : ''}`;
+      ${canRespondToPost(item, state.user) ? `<div class="form-actions"><button class="button secondary" data-action="respond" data-resource="listings" data-id="${escapeHtml(item.id)}">Message seller</button>${!item.reserved ? `<button class="button primary" data-reserve-listing="${escapeHtml(item.id)}">Reserve item</button>` : ''}</div>` : ''}`;
     setupPublishedMap($('.route-map-panel', elements.detailBody), item, 'listings');
     elements.detailDialog.showModal();
   }
@@ -779,6 +808,23 @@ import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicke
   }
 
   document.addEventListener('click', event => {
+    const reservationButton = event.target.closest('[data-reserve-listing], [data-reservation-action], [data-seller-rating]');
+    if (reservationButton) {
+      if (!state.user) { if (elements.detailDialog.open) elements.detailDialog.close(); openAuth(); return; }
+      if (reservationButton.disabled) return;
+      reservationButton.disabled = true;
+      const { reserveListing, reservationId, reservationAction, sellerRating } = reservationButton.dataset;
+      const options = reserveListing
+        ? { method: 'POST', data: { listing_id: reserveListing } }
+        : { method: 'POST', id: reservationId, action: sellerRating ? 'rate' : reservationAction, ...(sellerRating ? { data: { stars: Number(sellerRating) } } : {}) };
+      request('reservations', options).then(async () => {
+        if (reserveListing && elements.detailDialog.open) elements.detailDialog.close();
+        await refreshReservations();
+        renderAll();
+        showToast(reserveListing ? 'Item reserved. View it in My posts.' : sellerRating ? 'Seller rating saved.' : reservationAction === 'complete' ? 'Transaction completed.' : 'Reservation cancelled.');
+      }).catch(error => { reservationButton.disabled = false; showToast(error.message, true); });
+      return;
+    }
     const rating = event.target.closest('[data-rate-stars]');
     if (rating) {
       rating.disabled = true;
