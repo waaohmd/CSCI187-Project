@@ -4,7 +4,7 @@ A web app for SCU students to buy and sell used items, request moving and delive
 
 **Live app: [campusmarketplace.org](https://campusmarketplace.org/)**
 
-**Demo video: https://drive.google.com/file/d/150LKcQyJxAGH-nSj3Qxt5opjND54W3MM/view?usp=sharing**
+**Demo video (Only people with SCU credentials can access): [https://drive.google.com/file/d/150LKcQyJxAGH-nSj3Qxt5opjND54W3MM/view?usp=sharing](https://drive.google.com/file/d/1TmkopP3Y4BomGfqkDwez_0EIg6r2JwRW/view?usp=sharing)**
 
 ## Features
 
