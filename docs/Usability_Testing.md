@@ -7,7 +7,6 @@
 | 1       | Yunhao           | Adrian     | Jaden       |
 | 2       | Abhinav          | Brian      | Lucy        |
 
-![Usability testing photo](Usability_Testing_image1.jpg)
 ![Usability testing signatures](Usability_Testing_Signatures.png)
 
 ## Part 1 — How they solve the problem today
