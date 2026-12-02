@@ -208,6 +208,6 @@ header('Content-Type: text/html; charset=utf-8');
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
-  <script type="module" src="assets/app.js"></script>
+  <script type="module" src="assets/app.js?v=2"></script>
 </body>
 </html>
