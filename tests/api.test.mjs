@@ -67,12 +67,17 @@ assert.equal(await expectData(visitor, 'auth'), null, 'A visitor should not be s
 assert.ok(Array.isArray(await expectData(visitor, 'listings')), 'A visitor should browse listings');
 await expectError(visitor, 'listings', { method: 'POST', body: listingBody }, 401);
 await expectError(visitor, 'conversations', {}, 401);
+await expectError(visitor, 'auth', { method: 'POST', action: 'resend-verification' }, 401);
 await expectError(visitor, 'unknown', {}, 404);
 await expectError(visitor, 'listings', { method: 'PATCH' }, 405);
 
 await expectError(visitor, 'auth', { method: 'POST', action: 'register', body: { ...registration('nonscu'), email: 'a@gmail.com' } }, 422);
 const sellerAccount = await expectData(seller, 'auth', { method: 'POST', action: 'register', body: registration('seller') }, 201);
 assert.equal(sellerAccount.verified, false);
+const resendAccount = await expectData(seller, 'auth', { method: 'POST', action: 'resend-verification', body: { email: 'another@scu.edu' } });
+assert.equal(resendAccount.id, sellerAccount.id, 'Resending uses the signed-in account');
+assert.equal(resendAccount.email, sellerAccount.email, 'A supplied email cannot change the recipient');
+assert.ok(['sent', 'unavailable'].includes(resendAccount.verification_email));
 await expectError(visitor, 'auth', { method: 'POST', action: 'register', body: registration('seller') }, 409);
 await expectError(visitor, 'auth', { method: 'POST', action: 'login', body: { email: sellerAccount.email, password: 'wrong-password' } }, 401);
 const buyerAccount = await expectData(buyer, 'auth', { method: 'POST', action: 'register', body: registration('buyer') }, 201);

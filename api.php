@@ -93,6 +93,11 @@ function routeAuth(string $method, string $action): never
         $account['verification_email'] = sendAccountVerification(openDatabase(DATABASE_FILE), $account);
         respond(200, ['data' => $account]);
     }
+    if ($action === 'resend-verification') {
+        $account = findAccount(DATABASE_FILE, signedInUserId());
+        $account['verification_email'] = sendAccountVerification(openDatabase(DATABASE_FILE), $account);
+        respond(200, ['data' => $account]);
+    }
     if ($action === 'logout') {
         $_SESSION = [];
         session_destroy();
