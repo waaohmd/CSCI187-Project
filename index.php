@@ -37,7 +37,8 @@ header('Content-Type: text/html; charset=utf-8');
       <span class="verification-icon" aria-hidden="true">✉</span>
       <div>
         <h2 id="verification-title">Check your email to earn a verification badge</h2>
-        <p id="verification-message">Open the verification link in your inbox. If you don’t see it, check your spam or junk folder.</p>
+        <p id="verification-message" role="status" aria-live="polite">Open the verification link in your inbox. If you don’t see it, check your spam or junk folder.</p>
+        <button type="button" class="button secondary" id="resend-verification">Resend verification email</button>
       </div>
     </section>
     <div class="page-heading">

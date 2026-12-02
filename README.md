@@ -7,7 +7,7 @@ A web app for SCU students to buy and sell used items, request moving and delive
 ## Features
 
 - Create an account with an `@scu.edu` email, sign in, and maintain a profile.
-- Confirm an emailed link to earn an **Email verified** badge. Unverified users can still post and message.
+- Confirm an emailed link to earn an **Email verified** badge. Unverified users can still post and message. Use **Resend verification email** in the reminder banner to request a fresh link, with a 15-minute cooldown.
 - Create, edit, sell, and remove item listings.
 - Search listings by name, description, location, or category, and filter by category and condition.
 - View listing and moving-help details, and open student profiles with current listings and sold history.

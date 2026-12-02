@@ -95,6 +95,7 @@ All requests go to `api.php`. Set `resource` to `auth`, `profile`, `listings`, `
 | `GET` | `resource=auth` | none | No | `200` with the signed-in account, or `null` |
 | `POST` | `resource=auth&action=register` | `name`, `email`, `password` | No | `201` with the account, signed in |
 | `POST` | `resource=auth&action=login` | `email`, `password` | No | `200` with the account, signed in |
+| `POST` | `resource=auth&action=resend-verification` | none | Yes | `200` with the account and `verification_email`: `sent`, `recent` (15-minute cooldown), `unavailable`, or `verified` |
 | `POST` | `resource=auth&action=logout` | none | No | `200` with `null` |
 | `GET` | `resource=profile&id=…` | none | No | `200` with a public profile |
 | `PUT` | `resource=profile` | `name`, `residence`, `bio` | Yes | `200` with the updated account |

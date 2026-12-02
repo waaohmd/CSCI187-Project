@@ -243,3 +243,5 @@ dialog::backdrop { background:#1b2a4e99; backdrop-filter:blur(3px); }
   .help-side { flex-direction:row; flex-wrap:wrap; justify-content:space-between; border-left:0; border-top:1px solid var(--border); }
   .when { margin:0; }
 }
+
+.verification-banner .button { margin-top:12px; }

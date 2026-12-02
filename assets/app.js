@@ -24,7 +24,7 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
     confirmOverlay: $('#confirm-overlay'), authDialog: $('#auth-dialog'), authTitle: $('#auth-title'),
     loginForm: $('#login-form'), registerForm: $('#register-form'), accountName: $('#account-name'),
     signIn: $('#sign-in-button'), signOut: $('#sign-out-button'), detailDialog: $('#detail-dialog'),
-    verificationBanner: $('#verification-banner'), verificationMessage: $('#verification-message'),
+    resendVerification: $('#resend-verification'), verificationBanner: $('#verification-banner'), verificationMessage: $('#verification-message'),
     detailTitle: $('#detail-title'), detailBody: $('#detail-body'), respondDialog: $('#respond-dialog'),
     respondTitle: $('#respond-title'), respondForm: $('#respond-form'), respondDropoff: $('#respond-dropoff'),
     conversationList: $('#conversation-list'), conversationPanel: $('#conversation-panel'),
@@ -418,6 +418,23 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
     if (!elements.verificationBanner.hidden) window.scrollTo(0, 0);
   }
 
+  async function resendVerification() {
+    if (!state.user || state.user.verified || elements.resendVerification.disabled) return;
+    elements.resendVerification.disabled = true;
+    elements.resendVerification.textContent = 'Sending…';
+    try {
+      const userId = state.user.id;
+      const user = await request('auth', { method: 'POST', action: 'resend-verification' });
+      if (state.user?.id !== userId) return;
+      state.user = user;
+      renderAccount(); renderAll();
+    } catch (error) { showToast(error.message, true); }
+    finally {
+      elements.resendVerification.disabled = false;
+      elements.resendVerification.textContent = 'Resend verification email';
+    }
+  }
+
   async function submitLogin(event) {
     event.preventDefault();
     try {
@@ -759,6 +776,7 @@ import { createPublishedMap, createRoutePicker, sampleLocationPoint } from './ro
   elements.locationsForm.addEventListener('submit', submitLocations);
   elements.signIn.addEventListener('click', openAuth);
   elements.signOut.addEventListener('click', signOut);
+  elements.resendVerification.addEventListener('click', resendVerification);
   elements.detailDialog.addEventListener('close', () => {
     const panel = $('.route-map-panel', elements.detailBody);
     if (panel) {
