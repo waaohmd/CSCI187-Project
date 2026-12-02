@@ -27,9 +27,3 @@ test('a delivery failure gives a retry instruction without claiming an email was
   assert.match(reminder, /spam or junk folder/i);
   assert.match(reminder, /try resending later/i);
 });
-
-test('a recent request explains the resend cooldown', () => {
-  const reminder = verificationReminder({ verified: false, verification_email: 'recent' });
-  assert.match(reminder, /wait 15 minutes/i);
-  assert.match(reminder, /spam or junk folder/i);
-});

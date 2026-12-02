@@ -81,7 +81,7 @@ See the [CRC diagram](CRC_DIAGRAM.png) for the classes and the [ER diagram](ER_D
 3. When the user clicks **Sign out**, the system ends the session and opens the Marketplace page.
 4. Creating or changing posts, responding, messaging, and opening **My posts**, **Messages**, or **Profile** require a signed-in user. The API rejects signed-out requests with status `401`.
 5. The **Profile** page lets the user change their name (1–80 characters), residence (up to 100 characters), and bio (up to 300 characters). The email cannot change.
-6. Registration and sign-in send unverified users a single-use link, subject to a 15-minute resend cooldown. Opening it and confirming within 24 hours marks the account as verified. Public account data uses `verified` to show the Email verified badge. Unverified accounts can use all marketplace features.
+6. Registration and sign-in send unverified users a single-use link without a resend cooldown. Opening it and confirming within 24 hours marks the account as verified. Public account data uses `verified` to show the Email verified badge. Unverified accounts can use all marketplace features.
 7. Public profiles include `id`, `name`, `residence`, `bio`, and an optional avatar. They never include the email or password hash. Profiles display the user's current and sold listings.
 
 **Email delivery:** The server needs a verified Brevo sender address and a Brevo API key. If delivery is unavailable, account creation and sign-in still work.
@@ -95,7 +95,7 @@ All requests go to `api.php`. Set `resource` to `auth`, `profile`, `listings`, `
 | `GET` | `resource=auth` | none | No | `200` with the signed-in account, or `null` |
 | `POST` | `resource=auth&action=register` | `name`, `email`, `password` | No | `201` with the account, signed in |
 | `POST` | `resource=auth&action=login` | `email`, `password` | No | `200` with the account, signed in |
-| `POST` | `resource=auth&action=resend-verification` | none | Yes | `200` with the account and `verification_email`: `sent`, `recent` (15-minute cooldown), `unavailable`, or `verified` |
+| `POST` | `resource=auth&action=resend-verification` | none | Yes | `200` with the account and `verification_email`: `sent`, `unavailable`, or `verified` |
 | `POST` | `resource=auth&action=logout` | none | No | `200` with `null` |
 | `GET` | `resource=profile&id=…` | none | No | `200` with a public profile |
 | `PUT` | `resource=profile` | `name`, `residence`, `bio` | Yes | `200` with the updated account |

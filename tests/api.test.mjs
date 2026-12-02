@@ -77,7 +77,7 @@ assert.equal(sellerAccount.verified, false);
 const resendAccount = await expectData(seller, 'auth', { method: 'POST', action: 'resend-verification', body: { email: 'another@scu.edu' } });
 assert.equal(resendAccount.id, sellerAccount.id, 'Resending uses the signed-in account');
 assert.equal(resendAccount.email, sellerAccount.email, 'A supplied email cannot change the recipient');
-assert.ok(['sent', 'recent', 'unavailable'].includes(resendAccount.verification_email));
+assert.ok(['sent', 'unavailable'].includes(resendAccount.verification_email));
 await expectError(visitor, 'auth', { method: 'POST', action: 'register', body: registration('seller') }, 409);
 await expectError(visitor, 'auth', { method: 'POST', action: 'login', body: { email: sellerAccount.email, password: 'wrong-password' } }, 401);
 const buyerAccount = await expectData(buyer, 'auth', { method: 'POST', action: 'register', body: registration('buyer') }, 201);

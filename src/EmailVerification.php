@@ -9,7 +9,6 @@ use PDO;
 use Throwable;
 use function CampusMarketplace\Persistence\execute;
 
-const VERIFICATION_COOLDOWN_SECONDS = 900;
 const VERIFICATION_LIFETIME_SECONDS = 86400;
 
 function sendVerification(PDO $database, array $account, callable $send, int $now): string
@@ -25,11 +24,11 @@ function sendVerification(PDO $database, array $account, callable $send, int $no
          VALUES (?, ?, ?, ?)
          ON CONFLICT (user_id) DO UPDATE SET
              token_hash = excluded.token_hash, sent_at = excluded.sent_at, expires_at = excluded.expires_at
-         WHERE email_verifications.email_verified_at IS NULL AND email_verifications.sent_at <= ?',
-        [$account['id'], hash('sha256', $token), $now, $now + VERIFICATION_LIFETIME_SECONDS, $now - VERIFICATION_COOLDOWN_SECONDS]
+         WHERE email_verifications.email_verified_at IS NULL',
+        [$account['id'], hash('sha256', $token), $now, $now + VERIFICATION_LIFETIME_SECONDS]
     );
     if ($claimed === 0) {
-        return 'recent';
+        return 'verified';
     }
 
     return $send($account['email'], $token) ? 'sent' : 'unavailable';

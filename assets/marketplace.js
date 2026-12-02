@@ -102,9 +102,6 @@ export function verificationReminder(user) {
   if (user.verification_email === 'unavailable') {
     return 'We couldn’t send a new link. Check your inbox and spam or junk folder for an earlier email, or try resending later.';
   }
-  if (user.verification_email === 'recent') {
-    return 'A verification link was requested recently. Wait 15 minutes after the last request before resending. ' + folderReminder;
-  }
   if (user.verification_email === 'sent') {
     return 'We sent you a verification link. Open it to verify your account. ' + folderReminder;
   }
