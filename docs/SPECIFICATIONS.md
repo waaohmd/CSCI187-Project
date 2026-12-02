@@ -8,9 +8,9 @@ These specifications describe how the MVP behaves. Each section maps to the matc
 - **Controller:** `api.php` manages the session, routes HTTP requests to the models, and translates their errors into JSON responses. It contains no business rules.
 - **Models:** `src/PostModel.php` manages listings and help posts. `src/UserModel.php` manages accounts and profiles. `src/ConversationModel.php` manages responses, messages, and meeting locations.
 - **Domain:** `src/Domain.php` contains plain validation, permission, and lookup functions.
-- **Storage:** `src/Store.php` connects to the SQLite database `data/marketplace.sqlite` through PDO and runs prepared SQL statements. `data/schema.sql` defines the tables, and `data/seed.sql` holds the sample data loaded when the database is first created.
+- **Storage:** `src/Store.php` uses PDO with PostgreSQL in the deployed app and SQLite in local model tests. `data/schema.sql` defines the tables, and `data/seed.sql` contains the initial campus records for a newly seeded SQLite database.
 
-See the [CRC diagram](CRC_DIAGRAM.png) for the classes and the [ER diagram](ER_DIAGRAM.png) for the data model.
+See the [CRC diagram](CRC_DIAGRAM.png) for the classes and the [ER diagram](ER_DIAGRAM.md) for the data model.
 
 ## Specifications for posting [1–5]
 
@@ -35,7 +35,7 @@ See the [CRC diagram](CRC_DIAGRAM.png) for the classes and the [ER diagram](ER_D
    - `date` uses the format `YYYY-MM-DD`. The form does not allow a date before today.
    - `time` uses the format `HH:MM`. When the date is today, the form does not allow a time earlier than the current time (for example, at 1:30 PM it rejects 10:00 AM today). The form checks this again when the user submits.
    - `details` is 1–600 characters.
-7. The **My posts** page displays the user's listings and help posts, plus counts of listings, sold listings, and help posts.
+7. The **My posts** page displays the user's available listings and help posts, plus separate counts of available listings, sold listings, and help posts. The profile displays current listings and sold history.
 8. When the user clicks **Edit** on their post, the system opens the form filled with the post's current values. When the user clicks **Save changes**, the system validates and saves the post using the same rules as creating it.
 9. When the user clicks **Mark sold** on an available listing, the system sets its status to `sold` and hides the **Mark sold** button.
 10. When the user clicks **Mark closed** on an open help post, the system sets its status to `closed`, removes it from the Moving help page, keeps it in **My posts**, and hides the **Mark closed** button.
@@ -50,7 +50,7 @@ See the [CRC diagram](CRC_DIAGRAM.png) for the classes and the [ER diagram](ER_D
 4. When the user types in **Search**, the system shows only listings whose name, description, pickup location, category, or custom category name contains the text, ignoring case.
 5. When the user selects a **Category** or **Condition** filter, the system shows only listings that match every selected filter.
 6. When no listing matches the search or filters, the system shows "No items match your search" and a **Clear filters** button that resets them. When there are no listings at all, it shows "No items for sale yet" and a **List an item** button.
-7. The system keeps sold listings visible with a **Sold** badge.
+7. The system hides sold listings from the marketplace and displays them in the seller's profile history.
 8. When the user clicks **View details**, the system shows the listing's photos, description, price, category, condition, pickup location, and the seller's name, verification, residence, and bio.
 9. When a buyer clicks **Message seller**, the system asks for a message and an optional drop-off location, then starts a conversation with the seller.
 10. The Moving help page displays every open help post's title, type, route, details, date and time, poster, poster verification, and cash offer. When there are no open help posts, it shows "No open help requests" and a **Post moving help** button.
@@ -68,6 +68,12 @@ See the [CRC diagram](CRC_DIAGRAM.png) for the classes and the [ER diagram](ER_D
 6. When either participant clicks **Save locations**, the system updates both locations for both participants.
 7. When a user tries to read or change a conversation they are not part of, the API rejects the request with status `403`.
 
+## Map locations
+
+- Pickup and drop-off remain text inputs. The detail map displays straight-line distance without pins when both coordinates are available.
+- Only the post owner can edit the post or update a conversation's locations. Bundled campus sample names use approximate building coordinates; other written locations need coordinates before distance is available.
+- The API accepts optional `map_points` containing `pickup_lat`, `pickup_lng`, `dropoff_lat`, and `dropoff_lng`. It rejects malformed, out-of-range, or incomplete coordinate pairs.
+
 ## Specifications for authentication [13–15]
 
 1. When the user clicks **Create an account**, the system asks for a name, an `@scu.edu` email, and a password of 8–72 characters. The system rejects any other email domain and any email that already has an account.
@@ -75,10 +81,10 @@ See the [CRC diagram](CRC_DIAGRAM.png) for the classes and the [ER diagram](ER_D
 3. When the user clicks **Sign out**, the system ends the session and opens the Marketplace page.
 4. Creating or changing posts, responding, messaging, and opening **My posts**, **Messages**, or **Profile** require a signed-in user. The API rejects signed-out requests with status `401`.
 5. The **Profile** page lets the user change their name (1–80 characters), residence (up to 100 characters), and bio (up to 300 characters). The email cannot change.
-6. The system shows **Verified SCU student** for any account with an `@scu.edu` email, and **Not verified** otherwise, on listings, listing details, help posts, conversations, and the user's profile.
-7. Public profiles include `id`, `name`, `residence`, `bio`, and `verified`. They never include the email or password hash.
+6. Registration and sign-in send unverified users a single-use link without a resend cooldown. Opening it and confirming within 24 hours marks the account as verified. Public account data uses `verified` to show the Email verified badge. Unverified accounts can use all marketplace features.
+7. Public profiles include `id`, `name`, `residence`, `bio`, and an optional avatar. They never include the email or password hash. Profiles display the user's current and sold listings.
 
-**Known limit:** The MVP confirms the email domain, not ownership of the mailbox. Confirming ownership requires a mail service or SCU single sign-on, which [REQUIREMENTS.md](REQUIREMENTS.md) lists as future work.
+**Email delivery:** The server needs a verified Brevo sender address and a Brevo API key. If delivery is unavailable, account creation and sign-in still work.
 
 ## API reference
 
@@ -89,6 +95,7 @@ All requests go to `api.php`. Set `resource` to `auth`, `profile`, `listings`, `
 | `GET` | `resource=auth` | none | No | `200` with the signed-in account, or `null` |
 | `POST` | `resource=auth&action=register` | `name`, `email`, `password` | No | `201` with the account, signed in |
 | `POST` | `resource=auth&action=login` | `email`, `password` | No | `200` with the account, signed in |
+| `POST` | `resource=auth&action=resend-verification` | none | Yes | `200` with the account and `verification_email`: `sent`, `unavailable`, or `verified` |
 | `POST` | `resource=auth&action=logout` | none | No | `200` with `null` |
 | `GET` | `resource=profile&id=…` | none | No | `200` with a public profile |
 | `PUT` | `resource=profile` | `name`, `residence`, `bio` | Yes | `200` with the updated account |
@@ -119,10 +126,10 @@ Set `post_type` to `listing` or `help`. Successful responses use the shape `{ "d
 
 ## Data model
 
-The app stores its data in a SQLite database with six tables: `users`, `listings`, `listing_photos`, `help_posts`, `conversations`, and `messages`. [`data/schema.sql`](../data/schema.sql) creates them and lists every column, and the [ER diagram](ER_DIAGRAM.png) shows how the tables relate.
+The deployed app stores its data in PostgreSQL; model tests also exercise the SQLite schema. [`data/schema.sql`](../data/schema.sql) defines the 14 tables and their constraints. The [ER diagram](ER_DIAGRAM.md) shows every table, column, and foreign key, including reservations and ratings.
 
 1. Data persists across sessions and server restarts. The app supports creating, reading, updating, and deleting listings and help posts; creating, reading, and updating accounts, conversations, and messages.
-2. On its first request, the app creates the database and loads the sample data in `data/seed.sql`. It never reloads the sample data into an existing database.
+2. The deployment initializes the PostgreSQL schema at startup without replacing existing records. A newly seeded SQLite database loads `data/seed.sql` once; opening an existing database does not reload it.
 3. All queries use prepared statements with bound parameters, so user input is never inserted directly into SQL.
 4. Creating a post with its photos, and creating a conversation with its first message, each run in a transaction, so either every row is saved or none is.
 5. Foreign keys and `CHECK` constraints reject invalid data even if the app's own validation is bypassed.
@@ -139,7 +146,7 @@ All timestamps use ISO 8601 in UTC. Sample users have an empty `password_hash`, 
 
 ## Testing
 
-- `*.unit.php` and `*.unit.test.mjs` files call plain functions directly and need no server. Model tests use a temporary SQLite database built from the real schema.
+- The unit suite tests validation, filtering, scheduling, map behavior, and other rules directly without a web server. Some `.unit.php` files exercise models with a temporary SQLite database; those are database integration tests, not isolated unit tests.
 - `tests/database.unit.php` checks that data survives a restart, that sample data loads only once, and that constraints, cascades, and transactions work.
 - `tests/api.test.mjs` is the integration test. It sends HTTP requests to a running PHP server.
 - Every core feature has a test of its expected behavior, plus tests for boundaries, invalid input, and failure states.
