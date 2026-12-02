@@ -132,6 +132,10 @@ export function displayPostPhotos(post, resource) {
   return photos;
 }
 
+export function verificationBadge(user) {
+  return user?.verified ? '<span class="badge verified">SCU email verified</span>' : '';
+}
+
 export function verificationReminder(user) {
   if (!user || user.verified) return '';
   const folderReminder = 'If you don’t see it, check your spam or junk folder.';

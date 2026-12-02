@@ -7,6 +7,7 @@ require_once __DIR__ . '/database_test_helpers.php';
 require_once __DIR__ . '/../src/PostModel.php';
 
 use function CampusMarketplace\Model\createPost;
+use function CampusMarketplace\Model\listPosts;
 use function CampusMarketplace\Persistence\execute;
 use function CampusMarketplace\Persistence\insertRow;
 use function CampusMarketplace\Persistence\inTransaction;
@@ -89,6 +90,14 @@ try {
     checkSame(6, countRows($seedFile, 'post_estimates'), 'Each new post has an estimate');
     checkSame(6, countRows($seedFile, 'post_map_points'), 'Each new post has a map location');
     checkSame(2, countRows($seedFile, 'messages'), 'A new database should load the sample conversation');
+    $verifiedListings = array_values(array_filter(
+        listPosts($seedFile, 'listings'),
+        fn (array $post): bool => $post['owner']['verified']
+    ));
+    checkSame(['lst_campus_fridge'], array_column($verifiedListings, 'id'), 'Only the sample refrigerator should show a verified seller');
+    checkSame('Hue N.', $verifiedListings[0]['owner']['name'], 'The sample seller should use the regular display name');
+    check(str_starts_with($verifiedListings[0]['description'], 'Sample listing.'), 'The fridge description should identify it as a sample listing');
+    checkSame('', $database->query("SELECT password_hash FROM users WHERE id = 'usr_hue'")->fetchColumn(), 'The demo seller must remain unable to sign in');
 
     execute($database, "DELETE FROM listings WHERE id = 'lst_campus_fridge'");
     openSeededDatabase($seedFile);

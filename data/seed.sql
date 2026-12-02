@@ -7,8 +7,12 @@ INSERT INTO users (id, name, email, password_hash, residence, bio, created_at) V
     ('usr_amara', 'Amara L.', 'amara.l@scu.edu', '', 'Graham Residence Hall', 'Santa Clara student sharing useful items with the community.', '2026-10-18T12:00:00Z'),
     ('usr_jordan', 'Jordan P.', 'jordan.p@scu.edu', '', '', 'Santa Clara student available for local deliveries.', '2026-10-18T12:00:00Z');
 
+-- Demonstrate the email verification badge on one sample seller.
+INSERT INTO email_verifications (user_id, token_hash, sent_at, expires_at, email_verified_at) VALUES
+    ('usr_hue', NULL, 0, 0, 0);
+
 INSERT INTO listings (id, owner_id, name, description, price, category, category_detail, condition, location, status, created_at) VALUES
-    ('lst_campus_fridge', 'usr_hue', 'Compact Refrigerator with Freezer', 'A clean compact refrigerator with an integrated freezer compartment. Suitable for a residence hall room or apartment.', 75, 'Appliances', '', 'Good', 'Graham Residence Hall', 'available', '2026-11-30T18:00:00Z'),
+    ('lst_campus_fridge', 'usr_hue', 'Compact Refrigerator with Freezer', 'Sample listing. A clean compact refrigerator with an integrated freezer compartment. Suitable for a residence hall room or apartment.', 75, 'Appliances', '', 'Good', 'Graham Residence Hall', 'available', '2026-11-30T18:00:00Z'),
     ('lst_campus_desk', 'usr_taylor', 'Wooden Study Desk', 'A sturdy study desk with a spacious work surface. The legs can be detached for convenient transport.', 55, 'Furniture', '', 'Good', 'Campisi Residence Hall', 'available', '2026-11-30T17:00:00Z'),
     ('lst_campus_chair', 'usr_amara', 'Upholstered Reading Chair', 'A comfortable upholstered chair in excellent condition. Suitable for a bedroom or shared living area.', 40, 'Furniture', '', 'Like new', 'Cowell Health Center', 'available', '2026-11-30T16:00:00Z');
 

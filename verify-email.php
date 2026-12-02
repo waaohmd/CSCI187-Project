@@ -19,7 +19,7 @@ if ($submitted) {
             throw new RuntimeException('Postgres connection is not configured.');
         }
         if (is_string($token) && confirmEmail(openDatabase(''), $token, time())) {
-            $message = 'Your email is verified. Your profile now shows the Email verified badge.';
+            $message = 'Your email is verified. Your profile now shows the SCU email verified badge.';
         } else {
             http_response_code(400);
             $message = 'This verification link is invalid, expired, or already used. Sign in again if you need a new link.';

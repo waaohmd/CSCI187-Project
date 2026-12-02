@@ -1,4 +1,4 @@
-import { canRespondToPost, categoryLabel, fillPostForm, filterListings, filterHelpPosts, filterByRanges, filterByPresets, sortByEstimate, isPastSchedule, lastMessagePreview, localDateString, localTimeString, messageSenderName, openHelpPosts, postsOwnedBy, saveConversationInList, savePostInCollection, shouldSendMessageOnKey, splitSearchMatches, verificationReminder, displayPostPhotos } from './marketplace.js';
+import { canRespondToPost, categoryLabel, fillPostForm, filterListings, filterHelpPosts, filterByRanges, filterByPresets, sortByEstimate, isPastSchedule, lastMessagePreview, localDateString, localTimeString, messageSenderName, openHelpPosts, postsOwnedBy, saveConversationInList, savePostInCollection, shouldSendMessageOnKey, splitSearchMatches, verificationBadge, verificationReminder, displayPostPhotos } from './marketplace.js';
 import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicker, sampleLocationPoint } from './route-map.js';
 
 (() => {
@@ -126,7 +126,6 @@ import { createItemMap, createPickupPicker, createPublishedMap, createRoutePicke
 
   const avatar = user => `<span class="avatar" style="background:${avatarColor(user?.id)}" aria-hidden="true">${user?.avatar ? `<img src="${escapeHtml(safePhoto(user.avatar))}" alt="">` : escapeHtml(initials(user?.name))}</span>`;
 
-  const verificationBadge = user => user?.verified ? '<span class="badge verified">Email verified</span>' : '';
 
   const personLine = (user, role) => {
     const rating = role === 'Seller' ? user?.seller_rating : null;

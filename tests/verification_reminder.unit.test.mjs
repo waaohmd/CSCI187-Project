@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { verificationReminder } from '../assets/marketplace.js';
+import { verificationBadge, verificationReminder } from '../assets/marketplace.js';
+
+test('only verified accounts show the SCU email verified badge', () => {
+  assert.equal(verificationBadge({ verified: true }), '<span class="badge verified">SCU email verified</span>');
+  assert.equal(verificationBadge({ verified: false }), '');
+  assert.equal(verificationBadge(null), '');
+});
 
 test('verification reminders are hidden for visitors and verified accounts', () => {
   assert.equal(verificationReminder(null), '');
